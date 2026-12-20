@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private owner profile for authenticated LifeOS users.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": ["uid", "email", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "WorkspaceDoc": {
+      "title": "WorkspaceDoc",
+      "description": "Synchronized LifeCare or LifeHub workspace state map.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["lifecare", "lifehub"],
+          "minLength": 6,
+          "maxLength": 32
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Numeric schema version >= 1."
+        },
+        "payload": {
+          "type": "object",
+          "description": "Native Firestore map of workspace tables and settings (without raw binary blobs)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "kind", "schemaVersion", "payload", "createdAt", "updatedAt"]
+    },
+    "SavedLayerDoc": {
+      "title": "SavedLayerDoc",
+      "description": "Sanitized layered SVG artwork saved from the Editable Layers Studio.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "svg": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 150000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "id", "title", "svg", "createdAt", "updatedAt"]
+    },
+    "SavedAnalysisDoc": {
+      "title": "SavedAnalysisDoc",
+      "description": "Structured summary and Q&A output from analyzing uploaded PDF/DOCX/XLSX/PPTX files.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["summary", "extract", "qa"],
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "id", "fileName", "mimeType", "mode", "summary", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/WorkspaceDoc" },
+      "description": "User-owned LifeCare and LifeHub workspace documents."
+    },
+    "/users/{userId}/saved_layers/{layerId}": {
+      "schema": { "$ref": "#/entities/SavedLayerDoc" },
+      "description": "User-owned sanitized SVG graphics created in the Editable Layers Studio."
+    },
+    "/users/{userId}/saved_analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/SavedAnalysisDoc" },
+      "description": "User-owned summaries extracted by the Document & File Analyzer."
+    }
+  }
+}

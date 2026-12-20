@@ -1,0 +1,6 @@
+{
+  "name": "LifeCare",
+  "description": "Personal health diary for intermittent catheterisation, fluid intake, urine leakage, bowel tracking, medicines, daily check-ins, and doctor reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
