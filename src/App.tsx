@@ -796,6 +796,32 @@ export default function App() {
     });
   };
 
+  const handleRestoreCalm = (snapshot: CalmLifeState) => {
+    setCalm(snapshot);
+    saveCalmState(snapshot);
+    dirtyRef.current = true;
+    setLifehub((hub) => {
+      const merged = { ...hub, calm: snapshot };
+      saveLifeHub(merged);
+      return merged;
+    });
+  };
+
+  const handlePatchLifeCare = (updater: (prev: LifeCareStore) => LifeCareStore) => {
+    setStore((prev) => {
+      const next = updater(prev);
+      dirtyRef.current = true;
+      save(next);
+      return next;
+    });
+  };
+
+  const handleRestoreLifeCare = (snapshot: LifeCareStore) => {
+    dirtyRef.current = true;
+    setStore(snapshot);
+    save(snapshot);
+  };
+
   const handleAddWaterGlass = () => {
     const now = nowInKolkata();
     const hm = now.hm;
@@ -848,6 +874,9 @@ export default function App() {
           onToggleTheme={toggleThemeQuick}
           isDark={isDarkMode}
           onUpdateCalm={handleUpdateCalm}
+          onRestoreCalm={handleRestoreCalm}
+          onPatchLifeCare={handlePatchLifeCare}
+          onRestoreLifeCare={handleRestoreLifeCare}
           onAddWaterGlass={handleAddWaterGlass}
           onUndoWaterGlass={handleUndoWaterGlass}
           onOpenEntry={(kind) => openEdit(kind)}

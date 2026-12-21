@@ -45,6 +45,8 @@ import { CalmDocsView } from './CalmDocsView';
 import { CalmHomeVehicleView } from './CalmHomeVehicleView';
 import { CalmNotesVaultView } from './CalmNotesVaultView';
 import { CalmAssistantDrawer } from './CalmAssistantDrawer';
+import { ScoobyAssistantOverlay } from './ScoobyAssistantOverlay';
+import { ScoobyMiniOrb } from './ScoobyOrb';
 
 interface Props {
   calm: CalmLifeState;
@@ -58,6 +60,9 @@ interface Props {
   onToggleTheme: () => void;
   isDark: boolean;
   onUpdateCalm: (updater: (prev: CalmLifeState) => CalmLifeState) => void;
+  onRestoreCalm: (snapshot: CalmLifeState) => void;
+  onPatchLifeCare: (updater: (prev: LifeCareStore) => LifeCareStore) => void;
+  onRestoreLifeCare: (snapshot: LifeCareStore) => void;
   onAddWaterGlass: () => void;
   onUndoWaterGlass: () => void;
   onOpenEntry: (kind: EntryKind) => void;
@@ -92,6 +97,9 @@ export function CalmAppShell({
   onToggleTheme,
   isDark,
   onUpdateCalm,
+  onRestoreCalm,
+  onPatchLifeCare,
+  onRestoreLifeCare,
   onAddWaterGlass,
   onUndoWaterGlass,
   onOpenEntry,
@@ -107,9 +115,21 @@ export function CalmAppShell({
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [worldOpen, setWorldOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [scoobyOpen, setScoobyOpen] = useState(false);
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 260, damping: 32, restDelta: 0.001 });
+
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        setScoobyOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const navigate = (tab: CalmTabKey, subHealth?: 'wellness' | 'lifecare') => {
     setActiveTab(tab);
@@ -254,6 +274,15 @@ export function CalmAppShell({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            onClick={() => setScoobyOpen(true)}
+            className="h-9 px-3 rounded-full bg-gradient-to-r from-sky-600 to-teal-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+            aria-label="Open SCOOBY voice assistant"
+          >
+            <ScoobyMiniOrb active={scoobyOpen} />
+            <span>SCOOBY</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setQuickAddOpen(true)}
             className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-sm"
             aria-label="Quick add"
@@ -347,8 +376,18 @@ export function CalmAppShell({
         </div>
       </main>
 
-      {/* ===== Floating Bottom-Right Assistant, Notes & 3D World Buttons (Desktop) ===== */}
+      {/* ===== Floating Bottom-Right SCOOBY, Assistant, Notes & 3D World Buttons (Desktop) ===== */}
       <div className="hidden md:flex fixed bottom-5 right-5 z-30 items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setScoobyOpen(true)}
+          aria-label="Open SCOOBY voice assistant"
+          title="SCOOBY Voice (Alt+S)"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-gradient-to-r from-sky-600 via-cyan-600 to-teal-500 hover:brightness-105 text-white shadow-lg shadow-sky-600/30 text-xs font-semibold transition-transform hover:-translate-y-0.5 cursor-pointer whitespace-nowrap"
+        >
+          <ScoobyMiniOrb active={scoobyOpen} />
+          SCOOBY
+        </button>
         <button
           type="button"
           onClick={() => setAssistantOpen(true)}
@@ -883,6 +922,20 @@ export function CalmAppShell({
         lifecare={lifecare}
         todayIso={selectedDate}
         onNavigate={(tab) => navigate(tab)}
+      />
+      {/* ===== Free Bilingual Jarvis Voice Assistant (SCOOBY) ===== */}
+      <ScoobyAssistantOverlay
+        open={scoobyOpen}
+        onClose={() => setScoobyOpen(false)}
+        calm={calm}
+        lifecare={lifecare}
+        todayIso={selectedDate}
+        onUpdateCalm={onUpdateCalm}
+        onRestoreCalm={onRestoreCalm}
+        onPatchLifeCare={onPatchLifeCare}
+        onRestoreLifeCare={onRestoreLifeCare}
+        onNavigate={(tab, sub) => navigate(tab, sub)}
+        toast={toast}
       />
     </div>
   );
