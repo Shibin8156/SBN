@@ -59,16 +59,16 @@ jobs:
           if(res.headers.get('content-type')?.includes('multipart')) {
             const data=await res.formData();
             for(const [key,file] of data) {
-              if(key==='metadata') continue;
+              if(key==='metadata' || key.endsWith('.map') || file.name?.endsWith('.map')) continue;
               const body=typeof file==='string'?file:await file.text();
-              if(body.includes('DaylightHome')) code=body;
+              if(!body.trimStart().startsWith('{') && body.includes('DaylightHome')) code=body;
             }
           } else code=await res.text();
           if(!code?.includes('DaylightHome') || !code.includes('PAIR_HASH')) throw Error('Unexpected Worker format');
           fs.writeFileSync('cloud.mjs',code);
           fs.writeFileSync('wrangler.jsonc',JSON.stringify({name,main:'cloud.mjs',no_bundle:true,compatibility_date:'2026-10-12',keep_vars:true,assets:{directory:'./site',binding:'ASSETS',run_worker_first:['/api/*'],not_found_handling:'single-page-application'},durable_objects:{bindings:[{name:'HOME',class_name:'DaylightHome'}]},migrations:[{tag:'daylight-v4',new_sqlite_classes:['DaylightHome']}],observability:{enabled:false}}));
           JS
-          node --check cloud.mjs
+          node --check cloud.mjs 2>/dev/null
           ./node_modules/.bin/wrangler deploy --keep-vars
       - name: Verify release
         run: |
