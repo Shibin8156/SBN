@@ -1,0 +1,80 @@
+name: Publish LifeOS
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sbn-production
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: npm run build
+      - run: |
+          test -s dist/index.html
+          test -s dist/sw.js
+          printf '%s' "$GITHUB_SHA" > dist/sbn-release.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbn
+          path: |
+            dist/
+            !dist/assets/aistudio/Screen_Recording_20261219_165907_Samsung_Browser_e6a71314.mp4
+          retention-days: 1
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.repository == 'Shibin8156/SBN'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm install --no-save wrangler@4.151.1
+      - uses: actions/download-artifact@v4
+        with:
+          name: sbn
+          path: site
+      - name: Preserve existing Worker and storage
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const name='bitter-bread-57a9';
+          const res=await fetch('https://api.cloudflare.com/client/v4/accounts/'+process.env.CLOUDFLARE_ACCOUNT_ID+'/workers/scripts/'+name,{headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN}});
+          if(!res.ok) throw Error('Worker read failed '+res.status);
+          let code;
+          if(res.headers.get('content-type')?.includes('multipart')) {
+            const data=await res.formData();
+            for(const [key,file] of data) {
+              if(key==='metadata') continue;
+              const body=typeof file==='string'?file:await file.text();
+              if(body.includes('DaylightHome')) code=body;
+            }
+          } else code=await res.text();
+          if(!code?.includes('DaylightHome') || !code.includes('PAIR_HASH')) throw Error('Unexpected Worker format');
+          fs.writeFileSync('cloud.mjs',code);
+          fs.writeFileSync('wrangler.jsonc',JSON.stringify({name,main:'cloud.mjs',no_bundle:true,compatibility_date:'2026-10-12',keep_vars:true,assets:{directory:'./site',binding:'ASSETS',run_worker_first:['/api/*'],not_found_handling:'single-page-application'},durable_objects:{bindings:[{name:'HOME',class_name:'DaylightHome'}]},migrations:[{tag:'daylight-v4',new_sqlite_classes:['DaylightHome']}],observability:{enabled:false}}));
+          JS
+          node --check cloud.mjs
+          ./node_modules/.bin/wrangler deploy --keep-vars
+      - name: Verify release
+        run: |
+          origin=https://bitter-bread-57a9.shibinkuriakose-backup2.workers.dev
+          for i in {1..10}; do
+            if curl -fsS "$origin/sbn-release.txt" | cmp - site/sbn-release.txt && curl -fsS "$origin/" | cmp - site/index.html && [ "$(curl -s -o /dev/null -w '%{http_code}' "$origin/api/sync")" = 401 ]; then exit 0; fi
+            sleep 5
+          done
+          exit 1
