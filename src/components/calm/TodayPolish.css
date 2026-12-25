@@ -193,6 +193,50 @@
   border:1px solid #ffffff56;
 }
 .sky-playback:hover {background:#08265991}
+[data-scooby] > div {max-width:980px;border-color:#5bcfff55;box-shadow:0 30px 90px #00102988}
+[data-scooby] header {background:linear-gradient(112deg,#06142d,#103663);color:white;padding:14px 18px}
+[data-scooby] header h2 {color:white;letter-spacing:.18em}
+[data-scooby] header p {color:#a6e8ff;font-size:10px}
+[data-scooby] header button[aria-label] {color:white;background:#ffffff12;border-color:#ffffff30}
+[data-scooby] .grid > div:first-child {
+ background:radial-gradient(ellipse at 50% 36%,#12609b66,transparent 56%),repeating-radial-gradient(circle at 50% 36%,transparent 0 38px,#65eaff0d 39px 40px),linear-gradient(160deg,#081932,#07132c 70%,#102959);
+ color:white;overflow:auto;min-height:0
+}
+[data-scooby] .grid > div:first-child p {color:#bfeaff}
+[data-scooby] .grid > div:first-child p:first-of-type {color:white;font-size:16px}
+[data-scooby] button {cursor:pointer;transition:filter .2s,transform .2s}
+[data-scooby] button:hover {filter:brightness(1.12);transform:translateY(-1px)}
+[data-scooby] button:focus-visible {outline:3px solid #22d3ee;outline-offset:-3px}
+[data-scooby] button[aria-pressed] {background:#102946;color:#d3eaff;border-color:#396287}
+[data-scooby] button[aria-pressed=true] {color:#81ffe3;border-color:#35c9bc;background:#0b3948}
+[data-scooby] .grid > div:last-child {min-width:0;background:var(--calm-canvas)}
+.sc-menu {display:grid;grid-template-columns:repeat(5,1fr);padding:12px 8px;gap:3px}
+.sc-menu button,.sc-options button {border-radius:14px;font-weight:600;font-size:12px;background:var(--calm-card);color:var(--accent-ink);box-shadow:0 2px 7px #1227540c}
+.sc-menu button {display:grid;justify-items:center;gap:6px;padding:10px 0;font-size:clamp(10px,2.8vw,12px)}
+.sc-menu svg {width:20px;height:20px}
+.sc-menu button[aria-expanded=true],.sc-menu button:first-child,[data-scooby] button[type=submit] {background:linear-gradient(135deg,#075acf,#5443d2);color:white}
+.sc-options {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;overflow:auto;padding:4px 10px 12px;max-height:48%;flex-shrink:0}
+.sc-options:has(button:nth-child(10):last-child) {grid-template-columns:1fr 1fr}
+.sc-options button {padding:10px 5px;min-height:44px;overflow-wrap:anywhere}
+[data-scooby] input {min-width:0}
+[data-scooby] [role=log] {overflow-wrap:anywhere}
+@media(max-width:767px){
+ [data-scooby] > div {height:100dvh;max-height:100dvh;border-radius:0}
+ [data-scooby] .grid {grid-template-rows:auto minmax(0,1fr)}
+ [data-scooby] .grid > div:first-child {padding:10px;max-height:39dvh;justify-content:safe center}
+ [data-scooby] .grid > div:first-child > div:first-child {width:88px;height:88px;flex-shrink:0}
+ [data-scooby] .grid > div:first-child button:not(:has(canvas)) {font-size:11px;padding-inline:8px}
+ [data-scooby] form {padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+ [data-scooby] input {font-size:16px}
+ [data-scooby]:focus-within:has(input:focus) .grid > div:first-child {display:none}
+ [data-scooby]:has(input:focus) .grid {grid-template-rows:minmax(0,1fr)}
+ .sc-menu {padding:6px}
+}
+@media(max-height:510px) and (max-width:767px){
+ [data-scooby] .grid > div:first-child {display:block;max-height:66px}
+ [data-scooby] .grid > div:first-child > :is(div:first-child,p) {display:none}
+ [data-scooby] .grid > div:first-child > div:last-child {margin:0}
+}
 .today-land[data-still=true] :is(.meadow *,.animate-dial-breath) {animation-play-state:paused}
 .today-dial {
   background:linear-gradient(145deg,#e4fcffd9,#91dfff88 47%,#cdfbffe0);

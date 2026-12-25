@@ -75,9 +75,9 @@ interface Props {
 const NAV_ITEMS: Array<{ key: CalmTabKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { key: 'today', label: 'Today', icon: Home },
   { key: 'calendar', label: 'Calendar', icon: Calendar },
-  { key: 'plans', label: 'Plans', icon: Compass },
   { key: 'health', label: 'Health', icon: HeartPulse },
   { key: 'money', label: 'Money', icon: Wallet },
+  { key: 'plans', label: 'Plans', icon: Compass },
   { key: 'family', label: 'Family', icon: Users },
   { key: 'reading', label: 'Reading', icon: BookOpen },
   { key: 'journal', label: 'Journal', icon: Feather },
@@ -477,6 +477,25 @@ export function CalmAppShell({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" />
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Explore your space</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Jump straight to any section</p>
+              </div>
+              <button type="button" onClick={() => setMobileMoreOpen(false)} aria-label="Close More" className="rounded-full px-3 py-2 text-sm text-slate-600 dark:text-slate-300">Close</button>
+            </div>
+            <div className="grid grid-cols-4 gap-2" aria-label="Main sections">
+              {([
+                { key: 'today', label: 'Today', icon: Home },
+                { key: 'calendar', label: 'Calendar', icon: Calendar },
+                { key: 'health', label: 'Health', icon: HeartPulse },
+                { key: 'money', label: 'Money', icon: Wallet },
+              ] as const).map((it) => {
+                const Icon = it.icon;
+                return <button key={it.key} type="button" onClick={() => navigate(it.key)} aria-current={activeTab === it.key ? 'page' : undefined} className="flex flex-col items-center gap-1 rounded-2xl bg-slate-50 dark:bg-slate-800 p-2.5 text-xs font-semibold text-slate-700 dark:text-slate-100"><Icon className="h-5 w-5 text-blue-600" />{it.label}</button>;
+              })}
+            </div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">More sections</h3>
             <div className="grid grid-cols-4 gap-3">
               {([
                 { key: 'plans', label: 'Plans', icon: Compass, color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 dark:text-indigo-300' },

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  ArrowRight,
+  CalendarDays, ListChecks, Orbit, LayoutGrid, PencilLine, ArrowRight,
   Mic,
   MicOff,
   RotateCcw,
@@ -81,7 +81,14 @@ export function ScoobyAssistantOverlay({
   toast: (msg: string) => void;
 }) {
   const [langPref, setLangPref] = useState<ScoobyLangPref>('auto');
-  const [handsFree, setHandsFree] = useState(true);
+  const [handsFree, setHandsFree] = useState(false);
+  const [panel,setPanel] = useState<'chat'|'apps'|'examples'>('chat');
+  const input = useRef<HTMLInputElement>(null);
+  const destinations: [string, CalmTabKey][] = [
+    ['Today','today'],['Calendar','calendar'],['Plans','plans'],['Health','health'],
+    ['LifeCare','health'],['Money','money'],['Family','family'],['Reading','reading'],
+    ['Journal','journal'],['Docs','docs'],['Home & Car','home'],['Notes','notes']
+  ];
   const [wakeWordMode, setWakeWordMode] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [orbMode, setOrbMode] = useState<ScoobyOrbMode>('idle');
@@ -258,7 +265,7 @@ export function ScoobyAssistantOverlay({
   );
 
   const processUtterance = useCallback(
-    (rawText: string) => {
+    (rawText: string, spoken = false) => {
       const cleaned = rawText.trim();
       if (!cleaned) return;
 
@@ -285,19 +292,46 @@ export function ScoobyAssistantOverlay({
       }
 
       // If wake-word mode is enabled, ignore ambient chatter without "Scooby" / "സ്കൂബി"
-      if (wakeModeRef.current && !containsWakeWord(cleaned)) {
+      if (spoken && wakeModeRef.current && !containsWakeWord(cleaned)) {
         setStatusNote('Waiting for wake word "Hey Scooby" / "ഹേയ് സ്കൂബി"…');
         return;
       }
 
       setStatusNote(null);
       setOrbMode('thinking');
-      const hm = nowInKolkata().hm;
+      setPanel('chat');
+      const {hm,date} = nowInKolkata();
+      const query = cleaned.replace(/^(?:hey )?scooby[, ]*/i,'').replace(/[?.!]$/,'').trim().toLowerCase();
+      const destination = destinations.find(([label]) => query === 'open '+label.toLowerCase());
+      if (destination) {
+        onNavigate(destination[1], destination[0]==='LifeCare'?'lifecare':destination[0]==='Health'?'wellness':undefined);
+        onClose();
+        return;
+      }
+      if (['daily briefing','brief me','my day','plan my day','top priorities','next event'].includes(query)) {
+        const data=calmRef.current;
+        const tasks=data.tasks.filter(t=>!t.done && (!t.dueDate || t.dueDate<=date))
+          .sort((a,b)=>Number(b.topThree)-Number(a.topThree) || (a.dueDate||'z').localeCompare(b.dueDate||'z'));
+        const events=data.events.filter(e=>!e.done && e.date===date && (!e.time || e.time>=hm))
+          .sort((a,b)=>(a.time||'z').localeCompare(b.time||'z'));
+        const lines=[
+          ...(query==='top priorities'?[]:events.slice(0,query==='next event'?1:3).map(e=>(e.time||'Any time')+' · '+e.title)),
+          ...(query==='next event'?[]:tasks.slice(0,3).map(t=>(t.dueDate && t.dueDate<date?'Overdue':t.topThree?'Priority':'Task')+' · '+t.title))
+        ];
+        const title=query==='top priorities'?'Your task shortlist':query==='next event'?'Next on today’s calendar':'Today’s briefing';
+        const reply=lines.length?title:title+' — nothing pending here.';
+        const id=String(Date.now());
+        setMessages(prev=>[...prev,{id:'u'+id,role:'user',lang:'en',text:cleaned},
+          {id:'b'+id,role:'scooby',lang:'en',text:reply,highlights:lines}]);
+        setOrbMode('idle');
+        if(spoken) sayText([reply,...lines].join('. '),'en','idle',true);
+        return;
+      }
       const result = interpretScoobyCommand(
         cleaned,
         calmRef.current,
         lifecareRef.current,
-        todayIso,
+        date,
         hm,
         langPrefRef.current
       );
@@ -397,7 +431,7 @@ export function ScoobyAssistantOverlay({
         if (finalChunk.trim()) {
           setInterimText('');
           stopMic();
-          processUtterance(finalChunk.trim());
+          processUtterance(finalChunk.trim(), true);
         }
       };
 
@@ -458,9 +492,7 @@ export function ScoobyAssistantOverlay({
       if (messages.length === 0) {
         const greeting = getScoobyGreeting(langPrefRef.current, calmRef.current.profileName);
         setMessages([{ id: 'scooby-welcome', role: 'scooby', lang: greeting.lang, text: greeting.text }]);
-        sayText(greeting.text, greeting.lang, 'idle', isSpeechRecognitionSupported());
-      } else if (handsFreeRef.current && isSpeechRecognitionSupported()) {
-        startListeningRef.current();
+        setPanel('chat');
       }
     } else {
       stopMic();
@@ -533,7 +565,7 @@ export function ScoobyAssistantOverlay({
     <AnimatePresence>
       {open && (
         <motion.div
-          key="scooby-overlay"
+          key="scooby-overlay" data-scooby=""
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -560,7 +592,7 @@ export function ScoobyAssistantOverlay({
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                   <span>English &amp; മലയാളം</span>
                   <span aria-hidden="true">·</span>
-                  <span>Free voice</span>
+                  <span>Personal assistant</span>
                 </p>
               </div>
 
@@ -727,22 +759,20 @@ export function ScoobyAssistantOverlay({
 
               {/* Right: Live Bilingual Transcript & Logged Receipts */}
               <div className="md:col-span-7 flex flex-col min-h-0">
-                {/* Quick Sample Voice Commands */}
-                <div className="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
-                  {SCOOBY_VOICE_PROMPTS.map((p) => (
-                    <button
-                      key={p.text}
-                      type="button"
-                      onClick={() => processUtterance(p.text)}
-                      className="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-sky-50 hover:text-sky-700 dark:hover:bg-sky-950/60 dark:hover:text-sky-200 transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      {p.text}
-                    </button>
-                  ))}
+                <div className="sc-menu">
+                  <button onClick={()=>processUtterance('Daily briefing')}><Orbit/>Brief me</button>
+                  <button onClick={()=>processUtterance('Top priorities')}><ListChecks/>Priorities</button>
+                  <button onClick={()=>processUtterance('Next event')}><CalendarDays/>Next event</button>
+                  <button aria-expanded={panel==='apps'} onClick={()=>setPanel(panel==='apps'?'chat':'apps')}><LayoutGrid/>Apps</button>
+                  <button aria-expanded={panel==='examples'} onClick={()=>setPanel(panel==='examples'?'chat':'examples')}><PencilLine/>Examples</button>
                 </div>
+                {panel!=='chat' && <div className="sc-options">
+                  {panel==='apps'?destinations.map(([name])=><button key={name} onClick={()=>processUtterance('Open '+name)}>{name} ↗</button>):
+                    SCOOBY_VOICE_PROMPTS.map(p=><button key={p.text} onClick={()=>{setTypedInput(p.text);setPanel('chat');input.current?.focus()}}>{p.text}</button>)}
+                </div>}
 
                 {/* Messages */}
-                <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-3.5">
+                <div role="log" className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-3.5">
                   {messages.map((m) => (
                     <motion.div
                       key={m.id}
@@ -860,7 +890,7 @@ export function ScoobyAssistantOverlay({
                 >
                   <input
                     type="text"
-                    value={typedInput}
+                    ref={input} value={typedInput}
                     onChange={(e) => setTypedInput(e.target.value)}
                     placeholder={
                       langPref === 'ml'
