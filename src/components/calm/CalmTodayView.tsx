@@ -1,6 +1,8 @@
+import { Meadow } from './Meadow';
+import { MetricArt } from './MetricArt';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Bell,
+  Bell, Box, ListChecks, Target, Sprout,
   BookOpen,
   Calendar,
   Check,
@@ -77,6 +79,8 @@ export function CalmTodayView({
   const [focusRunning, setFocusRunning] = useState(false);
   const [doneAttention, setDoneAttention] = useState<Record<string, boolean>>({});
   const [chasingDay, setChasingDay] = useState(false);
+  const [moonlit, setMoonlit] = useState(false);
+  const [still, setStill] = useState(false);
   const [ambientOn, setAmbientOn] = useState(false);
   const [topBurst, setTopBurst] = useState(0);
   const [waterBurst, setWaterBurst] = useState(0);
@@ -240,94 +244,27 @@ export function CalmTodayView({
   const timelineSpan = timelineEnd - timelineStart;
 
   return (
-    <div className="space-y-5 pb-10">
+    <div className="today-polish space-y-5 pb-10">
       {/* ===== 1. Scenic Hero Landscape + Interactive Day Dial ===== */}
-      <div className="relative overflow-hidden rounded-[28px] border border-sky-200/70 dark:border-slate-700/70 shadow-[0_18px_50px_-24px_rgba(37,99,235,0.28)]">
+      <div className="today-sky relative overflow-hidden rounded-[28px] border border-sky-200/70 dark:border-slate-700/70 shadow-[0_18px_50px_-24px_rgba(37,99,235,0.28)]">
         <div
-          className="relative px-5 sm:px-8 pt-6 pb-8 sm:pb-10"
+          data-moonlit={moonlit} data-still={still} className="today-land px-5 relative sm:px-8 pt-6 pb-8 sm:pb-10"
           style={{
             background:
               'linear-gradient(180deg, #59a9f8 0%, #83c9fb 42%, #fbe5a2 82%, #f8c48b 100%)',
           }}
         >
-          {/* Decorative clouds, sun, layered hills & windmill */}
-          <svg
-            viewBox="0 0 1200 420"
-            preserveAspectRatio="xMidYMax slice"
-            className="absolute inset-0 w-full h-full pointer-events-none select-none"
-            aria-hidden="true"
-          >
-            {/* Soft glowing sun rays slowly rotating */}
-            <g transform="translate(840, 118)">
-              <g className="animate-sun-rays" opacity="0.34">
-                {Array.from({ length: 12 }).map((_, i) => (
-                  <rect
-                    key={i}
-                    x="-4"
-                    y="-124"
-                    width="8"
-                    height="36"
-                    rx="4"
-                    fill="#fff7cc"
-                    transform={`rotate(${i * 30})`}
-                  />
-                ))}
-              </g>
-            </g>
-            <circle cx="840" cy="118" r="116" fill="rgba(255,244,184,0.28)" className="animate-sun-halo" />
-            <circle cx="840" cy="118" r="80" fill="rgba(255,236,153,0.48)" />
-            <circle cx="840" cy="118" r="50" fill="#ffe169" />
-            {/* Gliding birds */}
-            <g className="animate-bird" opacity="0.72" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round">
-              <path d="M180 120 Q 190 110 200 120 Q 210 110 220 120" />
-              <path d="M225 138 Q 232 130 239 138 Q 246 130 253 138" strokeWidth="1.8" />
-            </g>
-            <g className="animate-cloud" opacity="0.9">
-              <ellipse cx="320" cy="84" rx="58" ry="18" fill="#ffffff" />
-              <ellipse cx="352" cy="76" rx="34" ry="16" fill="#ffffff" />
-              <ellipse cx="292" cy="80" rx="26" ry="12" fill="#ffffff" />
-            </g>
-            <g className="animate-cloud" opacity="0.78" style={{ animationDelay: '-4s' }}>
-              <ellipse cx="1010" cy="108" rx="48" ry="15" fill="#ffffff" />
-              <ellipse cx="1038" cy="102" rx="28" ry="13" fill="#ffffff" />
-            </g>
-            <g className="animate-cloud" opacity="0.62" style={{ animationDelay: '-7s' }}>
-              <ellipse cx="620" cy="64" rx="40" ry="12" fill="#ffffff" />
-              <ellipse cx="645" cy="59" rx="22" ry="10" fill="#ffffff" />
-            </g>
-            <path d="M0 285 Q 200 220 430 265 T 900 250 T 1200 270 L 1200 420 L 0 420 Z" fill="#84cc16" opacity="0.52" />
-            <path d="M0 305 Q 270 250 560 300 T 1200 280 L 1200 420 L 0 420 Z" fill="#65a30d" opacity="0.72" />
-            {/* Soft meadow sheep/blossoms */}
-            <circle cx="290" cy="296" r="5" fill="#ffffff" opacity="0.82" />
-            <circle cx="300" cy="297" r="4" fill="#ffffff" opacity="0.75" />
-            <circle cx="480" cy="306" r="4" fill="#fef08a" opacity="0.75" />
-            <circle cx="760" cy="292" r="4.5" fill="#ffffff" opacity="0.78" />
-            <path d="M0 335 Q 240 285 480 340 T 980 315 T 1200 340 L 1200 420 L 0 420 Z" fill="#2563eb" opacity="0.88" />
-            <path d="M0 368 Q 320 332 680 374 T 1200 352 L 1200 420 L 0 420 Z" fill="#1d4ed8" />
-            <g transform="translate(1070, 224)">
-              <path d="M-8 66 L-3 12 L3 12 L8 66 Z" fill="#ffffff" opacity="0.95" />
-              <rect x="-2.5" y="48" width="5" height="12" rx="1.5" fill="#3b82f6" opacity="0.7" />
-              <g transform="translate(0, 12)">
-                <g className="animate-windmill">
-                  <rect x="-2.5" y="-36" width="5" height="36" rx="2.5" fill="#ffffff" />
-                  <rect x="-2.5" y="0" width="5" height="36" rx="2.5" fill="#ffffff" />
-                  <rect x="-36" y="-2.5" width="36" height="5" rx="2.5" fill="#ffffff" />
-                  <rect x="0" y="-2.5" width="36" height="5" rx="2.5" fill="#ffffff" />
-                  <path d="M2.5 -34 L9 -32 L7 -10 L2.5 -10 Z" fill="#fef3c7" opacity="0.9" />
-                  <path d="M-2.5 34 L-9 32 L-7 10 L-2.5 10 Z" fill="#fef3c7" opacity="0.9" />
-                  <path d="M-34 -2.5 L-32 -9 L-10 -7 L-10 -2.5 Z" fill="#fef3c7" opacity="0.9" />
-                  <path d="M34 2.5 L32 9 L10 7 L10 2.5 Z" fill="#fef3c7" opacity="0.9" />
-                </g>
-                <circle cx="0" cy="0" r="4.5" fill="#f59e0b" />
-              </g>
-            </g>
-          </svg>
+          <Meadow />
 
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="max-w-lg text-white">
+            <div className="today-greeting max-w-lg text-white">
               <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-wider text-white/90 uppercase">
                 <span className="w-2 h-2 rounded-full bg-emerald-300" />
                 <span>LIVE · {dayLabel}</span>
+                <button type="button" className="sky-playback" onClick={() => setStill(v => !v)}
+                  title={still ? 'Resume scenery' : 'Pause scenery'} aria-label={still ? 'Resume scenery' : 'Pause scenery'}>
+                  {still ? <Play size={13} /> : <Pause size={13} />}
+                </button>
               </div>
               <h1 className="font-serif-editorial text-4xl sm:text-[52px] leading-[1.03] font-medium mt-2 tracking-tight drop-shadow-sm">
                 {greeting}, {calm.profileName}.
@@ -339,9 +276,9 @@ export function CalmTodayView({
               </p>
 
               {/* 3 frosted status chips with slim inner progress lines */}
-              <div className="mt-4 flex flex-wrap gap-2.5">
+              <div className="today-scores mt-4 flex flex-wrap gap-2.5">
                 <div className="rounded-2xl bg-white/22 backdrop-blur-md border border-white/30 px-3.5 py-2 min-w-[96px]">
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-white/80">Left</div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-white/80"><ListChecks /> Left</div>
                   <div className="font-mono-num text-lg font-bold text-white leading-tight">
                     {calm.tasks.length - doneCount}/{calm.tasks.length}
                   </div>
@@ -353,7 +290,7 @@ export function CalmTodayView({
                   </div>
                 </div>
                 <div className="rounded-2xl bg-white/22 backdrop-blur-md border border-white/30 px-3.5 py-2 min-w-[96px]">
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-white/80">Focus</div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-white/80"><Target /> Focus</div>
                   <div className="font-mono-num text-lg font-bold text-white leading-tight">
                     {calm.focusSessionsToday}/{calm.focusGoalToday}
                   </div>
@@ -365,7 +302,7 @@ export function CalmTodayView({
                   </div>
                 </div>
                 <div className="rounded-2xl bg-white/22 backdrop-blur-md border border-white/30 px-3.5 py-2 min-w-[96px]">
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-white/80">Habits</div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-white/80"><Sprout /> Habits</div>
                   <div className="font-mono-num text-lg font-bold text-white leading-tight">
                     {habitsDoneToday}/{calm.habits.length}
                   </div>
@@ -379,7 +316,7 @@ export function CalmTodayView({
               </div>
 
               {/* Chase the day + 3 crisp round icon toggles (exactly like video!) */}
-              <div className="mt-4 flex items-center gap-2 flex-wrap">
+              <div className="today-buttons mt-4 flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => {
@@ -393,11 +330,12 @@ export function CalmTodayView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => toast('Sunlight sky synced')}
+                  onClick={() => setMoonlit(on => !on)}
                   className="w-8 h-8 rounded-full bg-white/25 hover:bg-white/35 border border-white/35 text-white flex items-center justify-center backdrop-blur-sm cursor-pointer"
-                  aria-label="Day mode"
+                  aria-label="Moonlit landscape" aria-pressed={moonlit}
+                  title={moonlit ? "Switch to daylight" : "Switch to moonlight"}
                 >
-                  <Sun className="w-4 h-4" />
+                  {moonlit ? <Moon /> : <Sun />}
                 </button>
                 <button
                   type="button"
@@ -408,7 +346,7 @@ export function CalmTodayView({
                   className={`w-8 h-8 rounded-full border border-white/35 text-white flex items-center justify-center backdrop-blur-sm cursor-pointer ${
                     ambientOn ? 'bg-white/45' : 'bg-white/25 hover:bg-white/35'
                   }`}
-                  aria-label="Ambient sound"
+                  aria-pressed={ambientOn} aria-label="Ambient sound"
                 >
                   <Volume2 className="w-4 h-4" />
                 </button>
@@ -427,12 +365,12 @@ export function CalmTodayView({
                     className="px-3 h-8 rounded-full bg-white/28 hover:bg-white/40 border border-white/40 text-white text-[11px] font-semibold flex items-center gap-1 backdrop-blur-sm cursor-pointer transition-transform hover:scale-105"
                     aria-label="Open 3D World"
                   >
-                    3D World
+                    <Box size={15} /> 3D World
                   </button>
                 )}
                 <button
                   type="button"
-                  onClick={() => setShowCustomize((v) => !v)}
+                  aria-expanded={showCustomize} onClick={() => setShowCustomize((v) => !v)}
                   className="px-3 h-8 rounded-full bg-white/28 hover:bg-white/40 border border-white/40 text-white text-[11px] font-semibold flex items-center gap-1.5 backdrop-blur-sm cursor-pointer"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -443,11 +381,12 @@ export function CalmTodayView({
 
             {/* Interactive Circular Day Dial */}
             <div className="flex flex-col items-center lg:mr-6">
-              <div className="relative w-[206px] h-[206px] rounded-full bg-white/26 backdrop-blur-xl border border-white/45 shadow-xl flex items-center justify-center">
+              <div className="today-dial relative w-[206px] h-[206px] rounded-full bg-white/26 backdrop-blur-xl border border-white/45 shadow-xl flex items-center justify-center">
                 <span
                   aria-hidden="true"
                   className="animate-dial-breath pointer-events-none absolute -inset-3 rounded-full border border-white/40 bg-white/10"
                 />
+                <div className="dial-ticks" aria-hidden="true" />
                 <svg viewBox="0 0 200 200" className="absolute inset-0 w-full h-full -rotate-90">
                   <circle cx="100" cy="100" r={dialR} fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="14" />
                   {calm.dayBlocks.map((b) => {
@@ -458,6 +397,8 @@ export function CalmTodayView({
                     return (
                       <circle
                         key={b.id}
+                        tabIndex={0} role="button" aria-label={b.title} aria-pressed={isActive}
+                        onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActiveBlockId(b.id); } }}
                         cx="100"
                         cy="100"
                         r={dialR}
@@ -474,7 +415,7 @@ export function CalmTodayView({
                     );
                   })}
                 </svg>
-                <div className="relative z-10 w-[132px] h-[132px] rounded-full bg-white/95 dark:bg-slate-900/95 shadow-inner flex flex-col items-center justify-center text-center px-3">
+                <div key={selectedBlock?.id} className="dial-face pointer-events-none relative z-10 w-[132px] h-[132px] rounded-full bg-white/95 dark:bg-slate-900/95 shadow-inner flex flex-col items-center justify-center text-center px-3">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                     {selectedBlock ? 'NOW' : 'FREE'}
                   </span>
@@ -531,7 +472,7 @@ export function CalmTodayView({
 
       {/* Daily Completion % Overview Card */}
       {sectionOn('completionPct') && (
-        <CalmCard className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <CalmCard className="today-progress flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <ProgressRing value={completion.pct} max={100} size={58} stroke={5} color="#10b981">
               <span className="font-mono-num text-xs font-bold text-slate-900 dark:text-white">{completion.pct}%</span>
@@ -586,7 +527,8 @@ export function CalmTodayView({
               <Plus className="w-4 h-4" />
             </button>
           </div>
-          <div className="mt-3">
+          <div className="mt-3 metric-level">
+            <span className="metric-illustration" aria-hidden="true"><MetricArt kind="water" /></span>
             <div className="flex items-baseline gap-1.5">
               <span className="font-mono-num text-2xl font-bold text-slate-900 dark:text-white">
                 <AnimatedNumber value={calm.waterGlasses} />
@@ -625,7 +567,8 @@ export function CalmTodayView({
               {Math.round((calm.stepsToday / calm.stepsGoal) * 100)}%
             </span>
           </div>
-          <div className="mt-3">
+          <div className="mt-3 metric-level">
+            <span className="metric-illustration" aria-hidden="true"><MetricArt kind="steps" /></span>
             <div className="font-mono-num text-2xl font-bold text-slate-900 dark:text-white">
               <AnimatedNumber value={calm.stepsToday} format={(n) => Math.round(n).toLocaleString()} />
             </div>
@@ -656,7 +599,8 @@ export function CalmTodayView({
             </span>
             <span className="text-[11px] font-semibold text-violet-600 dark:text-violet-400">+10p</span>
           </div>
-          <div className="mt-3">
+          <div className="mt-3 metric-level">
+            <span className="metric-illustration" aria-hidden="true"><MetricArt kind="reading" /></span>
             <div className="flex items-baseline gap-1.5">
               <span className="font-mono-num text-2xl font-bold text-slate-900 dark:text-white">
                 <AnimatedNumber value={bookPct} format={(n) => `${Math.round(n)}%`} />

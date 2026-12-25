@@ -1,3 +1,4 @@
+import './TodayPolish.css';
 import React, { useState } from 'react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
 import {
@@ -168,7 +169,7 @@ export function CalmAppShell({
 
   return (
     <div
-      className="min-h-screen transition-colors duration-200"
+      className="polished-shell min-h-screen transition-colors duration-200"
       style={{ backgroundColor: 'var(--calm-canvas)', color: 'var(--text)' }}
     >
       {/* Razor-thin top scroll progress hairline */}
@@ -204,7 +205,7 @@ export function CalmAppShell({
                       ? 'text-blue-600 dark:text-blue-400'
                       : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                   }`}
-                  title={item.label}
+                  aria-current={isActive ? "page" : undefined} title={item.label}
                   aria-label={item.label}
                 >
                   {isActive && (
@@ -429,6 +430,7 @@ export function CalmAppShell({
               key={item.key}
               type="button"
               onClick={() => navigate(item.key)}
+              aria-current={active ? "page" : undefined}
               className={`flex flex-col items-center justify-center gap-0.5 h-12 rounded-xl transition-colors ${
                 active ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'
               }`}
@@ -440,6 +442,8 @@ export function CalmAppShell({
         })}
         <button
           type="button"
+          aria-expanded={mobileMoreOpen}
+          aria-current={!['today','calendar','health','money'].includes(activeTab) ? "page" : undefined}
           onClick={() => setMobileMoreOpen(true)}
           className={`flex flex-col items-center justify-center gap-0.5 h-12 rounded-xl transition-colors ${
             ['plans', 'family', 'reading', 'journal', 'docs', 'home', 'notes'].includes(activeTab)

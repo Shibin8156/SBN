@@ -1,0 +1,267 @@
+.polished-shell {
+  --spring: cubic-bezier(.2,.78,.26,1);
+  --calm-canvas: #f2f6fc;
+  --accent-ink: #1753ce;
+  --accent-tint: #e5edff;
+}
+.dark .polished-shell {
+  --calm-canvas: #090f1e;
+  --accent-ink: #b9d5ff;
+  --accent-tint: #213862;
+}
+.polished-shell :where(header,nav,aside,.today-polish) button {
+  cursor: pointer;
+  transition: translate .26s var(--spring), scale .2s var(--spring), background-color .24s, color .2s, box-shadow .22s;
+}
+.polished-shell button:active {scale:.96}
+.polished-shell button:focus-visible {outline:3px solid #38bdf8;outline-offset:3px}
+.polished-shell :where(nav,header) button svg {
+  stroke-width:1.9;
+  transition: transform .3s var(--spring), fill .25s;
+}
+.polished-shell nav button[aria-current] {color:var(--accent-ink)}
+.polished-shell nav button[aria-current] svg {
+  fill:color-mix(in srgb,currentColor 15%,transparent);
+  stroke-width:2.3;
+  animation: tab-settle .38s var(--spring);
+}
+.polished-shell aside nav button[aria-current] > span:first-child,
+.polished-shell > nav button[aria-current] {
+  background:var(--accent-tint);
+  box-shadow:inset 0 0 0 1px #609fff25;
+}
+.polished-shell > nav {
+  height:calc(68px + env(safe-area-inset-bottom));
+  padding-bottom:env(safe-area-inset-bottom);
+  box-shadow:0 -6px 24px #0315310a;
+  column-gap:3px;
+}
+.polished-shell > nav button {height:52px;border-radius:17px;gap:3px}
+.polished-shell > nav button span {font-size:11px}
+.polished-shell header button {min-width:36px;min-height:36px}
+.polished-shell header {min-height:58px;box-shadow:0 4px 16px #0e357309}
+@keyframes tab-settle {0%{transform:scale(.87)}60%{transform:scale(1.14)}}
+.today-sky {isolation:isolate;box-shadow:0 12px 34px -14px #0948ad66;container-type:inline-size}
+@media(max-width:540px){
+  .polished-shell header {padding-inline:10px}
+  .polished-shell header > div {gap:4px}
+  .polished-shell header button[aria-label^="Open SCOOBY"] {padding-inline:7px}
+}
+@media(max-width:374px) {
+  .polished-shell header button[aria-label^="Open SCOOBY"] > span:last-child {display:none}
+}
+.today-polish .today-dial + * {background:#133d79b8;border-radius:18px;padding:5px 10px;color:white}
+.dark .today-polish .text-slate-500 {color:#a2b2c9}
+
+.today-greeting h1 {letter-spacing:-.037em;overflow-wrap:anywhere;text-shadow:0 3px 12px #06275533}
+.today-greeting>p {text-shadow:0 1px 4px #06357f66}
+.today-scores>div,.today-buttons button,.today-dial {
+  box-shadow: inset 0 1px 0 #ffffff38,0 6px 16px #06396c19;
+}
+.today-scores>div {
+  border-radius:18px;
+  padding:11px 15px;
+  background:linear-gradient(125deg,#ffffff27,#ffffff14),#0a3c8063;
+  animation:score-arrive .46s var(--spring) backwards;
+}
+.today-scores>div:nth-child(2) {animation-delay:.06s}
+.today-scores>div:nth-child(3) {animation-delay:.12s}
+.today-scores>div>div:first-child {display:flex;gap:5px;align-items:center;color:white}
+.today-scores svg {width:15px;height:15px;color:#a6ecff}
+.today-scores>div:nth-child(2) svg {color:#ffe28e}
+.today-scores>div:nth-child(3) svg {color:#a4ffcc}
+.today-scores>div>div:nth-child(2) {font-size:21px;margin-top:3px}
+@keyframes score-arrive {from{opacity:0;transform:translateY(7px)}}
+.today-buttons button {min-height:38px;font-size:12px;font-weight:600}
+.today-buttons button:not(:first-child) {background:#0d3e858c;border-color:#ffffff61}
+.today-buttons button[aria-label]:not(:last-child) {min-width:38px}
+.today-buttons button[aria-pressed=true],.today-buttons button[aria-expanded=true] {background:#116661}
+.today-buttons button svg {width:16px;height:16px}
+.today-dial {background:linear-gradient(150deg,#ffffff9c,#c5e5ff73);box-shadow:0 14px 34px #10346540,inset 0 2px 3px #fff9}
+.today-dial circle[role] {transition:stroke-width .35s var(--spring),opacity .3s,filter .25s}
+.today-dial circle[role]:is(:hover,:focus-visible,[aria-pressed=true]) {filter:drop-shadow(0 2px 3px #10346966);opacity:1;stroke-width:18px}
+.today-dial + * {text-shadow:0 1px 4px #05275e}
+.today-polish .calm-card {
+  border-radius:21px;
+  box-shadow:0 5px 18px #0b214308,inset 0 1px #ffffff0c;
+  animation-fill-mode:backwards;
+  transition:box-shadow .28s, border-color .28s, translate .28s var(--spring);
+}
+.today-polish section.calm-card:hover {transform:none}
+.today-polish .calm-card h2 {letter-spacing:-.02em}
+.today-progress button,.today-polish button[title="Add 1 glass"] {min-height:38px;min-width:38px}
+.today-progress button {padding-inline:15px;border:1px solid #82a7cd26}
+.today-polish .calm-card span.rounded-xl:has(>svg) {
+  width:34px;height:34px;border-radius:12px;
+  background-image:linear-gradient(145deg,#ffffff38,transparent);
+  box-shadow:inset 0 1px #fff4,0 3px 8px #1428540c;
+}
+.today-polish .calm-card span.rounded-xl>svg {width:19px;height:19px}
+@media(hover:hover) {
+  .polished-shell :where(nav,header) button:hover svg {transform:translateY(-2px) scale(1.08)}
+  .today-buttons button:hover,.today-progress button:hover {translate:0 -2px;box-shadow:0 6px 12px #081b4933}
+  .today-buttons button:not(:first-child):hover {background:#09397b}
+  .today-polish button.calm-card:hover {translate:0 -3px;box-shadow:0 10px 22px #17478f14}
+}
+@media(max-width:1023px){
+}
+@media(max-width:767px){
+  .polished-shell main {padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+  .today-scores {gap:7px}
+  .today-scores>div {min-width:0;flex:1;padding:10px 8px}
+  .today-scores>div>div:first-child {font-size:9px;letter-spacing:.03em}
+  .today-buttons {gap:7px}
+  .today-buttons button {min-height:40px}
+  .today-greeting h1 {font-size:clamp(31px,8vw,38px)}
+  .today-progress button {flex:auto;padding-inline:9px}
+}
+@media(prefers-reduced-motion:reduce){
+  .polished-shell :is(.today-polish,nav,header) * {animation:none!important;transition:none!important}
+}
+/* Leave the full-width illustration behind the existing controls. */
+.today-land {background:#1783e0!important;transition:background-color .8s}
+.today-land:before {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 91% 28%,#72f4ff99,transparent 42%),radial-gradient(ellipse at 12% 46%,#3ca1f8,transparent 65%);
+}
+.today-land[data-moonlit=true]:before {
+  background:radial-gradient(ellipse at 89% 29%,#7a47d788,transparent 42%),radial-gradient(ellipse at 85% 40%,#3099cb66,transparent 58%);
+}
+@media(min-width:1024px) {
+  .today-greeting {max-width:min(45cqw,512px)}
+  .today-greeting h1 {font-size:clamp(38px,4.65cqw,52px);text-wrap:balance}
+  .today-buttons {gap:6px}
+  .today-buttons button {padding-inline:10px}
+  .today-buttons button:has(>svg:only-child)[aria-label]:not([aria-label="Open 3D World"]) {padding:0}
+}
+@media(min-width:1024px) and (max-width:1199px) {
+  .today-buttons button {font-size:11px;padding-inline:7px}
+  .today-buttons button[aria-label]:not(:last-child) {min-width:34px}
+}
+.today-land[data-moonlit=true] {background:#13174e!important}
+.meadow {
+  pointer-events:none;
+  position:absolute;
+  bottom:0;
+  left:50%;
+  translate:-50% 0;
+  width:100%;
+  max-width:none;
+  height:100%;
+}
+.today-land:after {
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(90deg,#09255cd9 0%,#0e3b84bd 27%,#174a9d73 44%,transparent 59%);
+}
+.today-greeting h1 {text-shadow:0 2px 9px #051e5a52}
+.meadow-night,.meadow-day,.meadow-clouds,.meadow-terrain,.meadow-balloon,.meadow-birds {
+  transition:opacity .8s,filter .85s;
+}
+.meadow-night,[data-moonlit=true] :is(.meadow-day,.meadow-birds) {opacity:0}
+[data-moonlit=true] .meadow-night {opacity:1}
+[data-moonlit=true] .meadow-terrain {filter:hue-rotate(52deg) brightness(.61) saturate(.94)}
+[data-moonlit=true] .meadow-clouds {opacity:.13}
+[data-moonlit=true] .meadow-balloon {filter:saturate(.8) brightness(.87)}
+[data-moonlit=true] .meadow-sparks {filter:drop-shadow(0 0 5px gold)}
+.meadow-mill {transform:translate(672px,286px) scale(.93)}
+.meadow-balloon {transform:translate(624px,88px) scale(.71)}
+.meadow-orb {transform:translate(805px,97px)}
+.meadow-vanes {animation:sky-turn 13s linear infinite}
+.meadow-rays {animation:sky-turn 78s linear infinite}
+.meadow-pulse {animation:sky-breathe 5s ease-in-out infinite alternate}
+.meadow-clouds {animation:sky-glide 34s ease-in-out infinite alternate;opacity:.82}
+.meadow-birds {animation:sky-flight 14s ease-in-out infinite alternate}
+.meadow-float {animation:sky-lift 8s ease-in-out infinite alternate}
+.meadow-glints {animation:sky-reflect 3s ease-in-out infinite alternate}
+.meadow-flowers {transform-origin:50% 100%;animation:sky-breeze 4s ease-in-out infinite alternate}
+.meadow-sparks path {animation:sky-spark 6s ease-in-out infinite}
+@keyframes sky-turn {to{transform:rotate(360deg)}}
+@keyframes sky-breathe {to{opacity:.68;transform:scale(1.13)}}
+@keyframes sky-glide {from{transform:translateX(-36px)}to{transform:translateX(55px)}}
+@keyframes sky-flight {from{transform:translate(-28px,18px)}to{transform:translate(48px,-16px)}}
+@keyframes sky-lift {from{transform:translate(-4px,6px) rotate(-4deg)}to{transform:translate(12px,-11px) rotate(5deg)}}
+@keyframes sky-reflect {to{opacity:.3;transform:translate(13px,1px)}}
+@keyframes sky-breeze {from{transform:skewX(3deg)}to{transform:skewX(-4deg)}}
+@keyframes sky-spark {0%,100%{opacity:0;translate:0 8px}48%{opacity:.97}85%{opacity:0;translate:8px -24px}}
+.sky-playback {
+  width:32px;height:32px;
+  display:grid;place-items:center;
+  color:white;border-radius:50%;background:#08387952;
+  border:1px solid #ffffff56;
+}
+.sky-playback:hover {background:#08265991}
+.today-land[data-still=true] :is(.meadow *,.animate-dial-breath) {animation-play-state:paused}
+.today-dial {
+  background:linear-gradient(145deg,#e4fcffd9,#91dfff88 47%,#cdfbffe0);
+  box-shadow:0 12px 30px #00235655,inset 0 3px 4px #ffffffe0,inset 0 -5px 11px #4c7add63;
+}
+.dial-ticks {
+  position:absolute;inset:5px;border-radius:50%;pointer-events:none;
+  background:repeating-conic-gradient(#164c819c 0deg 1deg,transparent 1deg 6deg);
+  mask:radial-gradient(circle,transparent 65%,black 66%);
+}
+.dial-face {animation:dial-reveal .36s var(--spring);box-shadow:0 4px 10px #0b36664a,inset 0 1px 2px #fff9}
+.dark .dial-face {background:radial-gradient(ellipse at 30% 10%,#243f66,#0a162d 75%)}
+@keyframes dial-reveal {from{scale:.94;opacity:.82}}
+.today-scores>div {position:relative;overflow:hidden}
+.today-scores>div:after {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(115deg,transparent 22%,#ffffff24 46%,transparent 68%);
+  transform:translateX(-115%);pointer-events:none;
+}
+.today-scores>div:hover:after {transform:translateX(115%);transition:transform .75s}
+.today-buttons button {background-image:linear-gradient(165deg,#ffffff21,transparent)}
+.today-buttons button:not(:first-child) {background-color:#092e68c2}
+.today-buttons button:hover svg {transform:rotate(-8deg) scale(1.12)}
+.today-buttons button svg {transition:transform .3s var(--spring)}
+.metric-level {position:relative;container-type:inline-size}
+.metric-illustration {
+  width:min(28cqw,74px);
+  position:absolute;
+  right:12%;bottom:calc(100% - 32px);
+  pointer-events:none;
+  transform-origin:center bottom;
+  transition:transform .46s var(--spring);
+}
+.metric-illustration svg {width:100%;filter:drop-shadow(0 4px 5px #0c327022)}
+@container (max-width:235px) {
+  .metric-illustration {width:44px;right:0;bottom:calc(100% - 30px)}
+}
+@container (max-width:185px) {
+  .metric-illustration {display:none}
+}
+@media(hover:hover){
+  .calm-card:hover .metric-illustration {transform:translateY(-4px) rotate(7deg) scale(1.07)}
+}
+@media(max-width:1023px) {
+  .meadow {
+    width:max(100%,845px);height:317px;
+    mask-image:linear-gradient(transparent,black 22%);
+  }
+  .today-land:after {
+    background:linear-gradient(175deg,#092662c4,#104397ad 41%,transparent 68%);
+  }
+  .meadow-mill {transform:translate(862px,285px) scale(.91)}
+  .meadow-balloon {transform:translate(345px,122px)}
+  .meadow-orb {transform:translate(810px,81px) scale(.74)}
+  .meadow-birds {translate:-280px 17px}
+}
+@media(max-width:540px) {
+  .meadow {width:800px;height:301px}
+  .meadow-mill {transform:translate(804px,294px) scale(.59)}
+  .meadow-balloon {transform:translate(388px,130px) scale(.77)}
+  .meadow-orb {transform:translate(795px,65px) scale(.66)}
+  .meadow-birds {translate:-283px 12px}
+}
+@media(max-width:374px) {
+  .meadow-mill {transform:translate(787px,293px) scale(.44)}
+  .meadow-balloon {transform:translate(405px,120px) scale(.66)}
+  .meadow-orb {transform:translate(778px,63px) scale(.6)}
+}
+@media(prefers-reduced-motion:reduce) {
+  .sky-playback {display:none}
+  .today-scores>div:after {display:none}
+}
