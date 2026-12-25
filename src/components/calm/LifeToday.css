@@ -1,0 +1,138 @@
+.life-today{container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:20px;color:var(--life-ink);padding-bottom:36px}
+.life-today button{cursor:pointer;transition:background .2s,color .2s,translate .25s var(--life-ease),box-shadow .25s,scale .2s}
+.life-today button:active{scale:.97}
+.life-today button:focus-visible{outline:3px solid #12bfa9;outline-offset:2px}
+.life-today .calm-card{min-width:0;scroll-margin-top:100px;border-radius:22px;box-shadow:0 5px 16px #17333906;animation-fill-mode:backwards;transform:none}
+.life-hero{position:relative;isolation:isolate;overflow:hidden;background:#09363b;border-radius:26px;min-height:clamp(264px,26cqw,320px);display:flex;align-items:center;color:white;box-shadow:0 10px 22px #072d3314}
+.life-scene,.life-hero:after{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
+.life-hero:after{content:"";z-index:-1;background:linear-gradient(90deg,#062e34 0%,#08373cf5 23%,#0b393dd4 35%,transparent 61%)}
+.life-welcome{padding:24px 3.6cqw;max-width:60%;overflow-wrap:anywhere}
+.life-welcome h1{font:500 clamp(30px,4.1cqw,54px)/1.12 var(--font-serif);letter-spacing:-.045em;color:#fffdf1;margin:12px 0}
+.life-welcome em{color:#ffdb94;font-weight:400}
+.life-welcome p{font-size:clamp(13px,1.35cqw,16px);color:#ecf9f6}
+.life-completion,.life-intents,.life-intents button,.life-ambience,.life-ambience button,.life-overview,.life-overview button,.life-section-heading,.life-section-heading h2,.life-controls,.life-controls button,.life-add,.life-task-tools,.life-links button,.life-task-list button,.life-event{display:flex;align-items:center;gap:9px}
+.life-completion{font-size:12px;font-weight:600;color:#f6f5dc;min-height:32px}
+.life-hero-rule{height:13px;width:1px;background:#ffffff55;margin-inline:4px}
+.life-intents{margin-top:25px;flex-wrap:wrap}
+.life-intents button,.life-ambience button{border-radius:28px;font-weight:650;font-size:13px;padding:0 19px;height:44px;background:#ffffff19;border:1px solid #ffffff50;backdrop-filter:blur(9px)}
+.life-intents button:first-child{color:#123f40;background:#fffdf2}
+.life-intents svg,.life-overview svg,.life-ambience svg,.life-controls svg{width:17px;height:17px}
+.life-ambience{position:absolute;right:18px;bottom:17px;gap:6px}
+.life-ambience button{width:40px;height:40px;justify-content:center;padding:0;background:#062f37a8}
+.life-ambience [aria-pressed=true]{background:#0b8279}
+.life-birds{animation:life-drift 14s ease-in-out infinite alternate}
+.life-smoke{animation:life-rise 5s ease-out infinite}
+.life-glints{animation:life-ripple 4s ease-in-out infinite alternate}
+@keyframes life-drift{to{transform:translate(44px,-13px)}}
+@keyframes life-rise{from{opacity:0}25%{opacity:.6}to{transform:translate(6px,-18px);opacity:0}}
+@keyframes life-ripple{to{opacity:.45;transform:translate(-6px,2px)}}
+.is-still .life-scene *{animation-play-state:paused}
+.life-overview,.life-section-heading,.life-task-tools,.life-event{justify-content:space-between}
+.life-overview{margin:3px 0 -7px}
+.life-overview h2,.life-section-heading h2{font:650 22px/1.2 var(--font-display);letter-spacing:-.035em}
+.life-overview button,.life-controls button,.life-add{background:var(--calm-card);border:1px solid var(--life-border);font-size:12px;font-weight:600;padding:0 14px;min-height:38px;border-radius:24px;color:var(--life-accent)}
+.life-metrics,.life-columns,.life-links{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px}
+.life-metric{--tone:#2389dc;position:relative;display:grid;grid-template-columns:auto 1fr;align-items:center;text-align:left;background:linear-gradient(130deg,color-mix(in srgb,var(--tone) 13%,var(--calm-card)),color-mix(in srgb,var(--tone) 4%,var(--calm-card)));border:1px solid color-mix(in srgb,var(--tone) 16%,transparent);border-radius:20px;padding:18px 1.45cqw;gap:15px .75cqw}
+.life-steps{--tone:#0ba77d}
+.life-reading{--tone:#9063df}
+.life-budget{--tone:#f19823}
+.life-art svg{width:clamp(42px,5.5vw,68px);transition:transform .4s var(--life-ease)}
+.life-metric-info{font-size:13px;font-weight:650;min-width:0}
+.life-figures{display:flex;align-items:baseline;gap:5px;color:var(--life-muted);font:500 13px var(--font-num);flex-wrap:wrap}
+.life-figures b{font-size:26px;font-weight:600;color:var(--life-ink);letter-spacing:-.035em}
+.life-metric-icon{position:absolute;top:12px;right:12px;color:var(--life-muted)}
+.life-metric-icon svg{width:17px;height:17px}
+.life-water .life-metric-icon{background:var(--tone);padding:4px;color:white;border-radius:50%}
+.life-meter{grid-column:1/-1;background:color-mix(in srgb,var(--tone) 16%,transparent);border-radius:8px;overflow:hidden}
+.life-meter span{display:block;height:6px;background:var(--tone);border-radius:8px;transition:width .55s;animation:life-fill .7s var(--life-ease);transform-origin:left}
+@keyframes life-fill{from{transform:scaleX(0)}}
+.life-section-heading h2 svg,.life-links svg{color:var(--life-accent);width:21px}
+.life-add,.life-controls button:first-child{width:38px;justify-content:center;padding:0}
+.life-add,.life-controls button[aria-pressed=true]{background:var(--life-active);border-color:transparent}
+.life-add svg{width:19px}
+.life-task-tools{margin:14px 0 6px}
+.life-filters{display:flex;background:var(--calm-canvas);padding:4px;border-radius:14px}
+.life-filters button,.life-tally,.life-duration,.life-event small,.life-event>span:last-child,.life-empty,.life-links small{font:500 12px var(--font-body);color:var(--life-muted)}
+.life-filters button{padding:7px 15px;border-radius:11px;font-weight:650}
+.life-filters [aria-pressed=true]{background:var(--calm-card);color:var(--life-accent);box-shadow:0 2px 5px #17374814}
+.life-task-list{position:relative}
+.life-task-list button,.life-blocks button{width:100%;min-height:50px;text-align:left;font-size:14px;font-weight:550}
+.life-task-list button+button{border-top:1px solid var(--life-border)}
+.life-check{border:1.5px solid #97b0b4;width:20px;height:20px;flex:none;border-radius:7px}
+[aria-checked=true] .life-check{background:#098479;border-color:#098479;color:white}
+.life-task-name{flex:1;overflow-wrap:anywhere}
+[aria-checked=true] .life-task-name{text-decoration:line-through;color:var(--life-muted)}
+.life-task-list svg{width:16px;height:17px}
+.life-task-list .lucide-star{color:#efad33}
+.life-category{background:var(--life-active);color:var(--life-accent);padding:4px 9px;border-radius:12px;font-size:11px}
+.life-category[data-category=Work]{color:#52419c;background:#eeeaff}
+.life-add-form{display:flex;gap:8px;margin:10px 0}
+.life-add-form input{flex:1;min-width:0;border:1px solid var(--life-border);border-radius:12px;padding:9px}
+.life-add-form button{background:#096f68;color:white;padding-inline:16px;border-radius:12px}
+.life-blocks{margin:16px 0}
+.life-blocks button{display:grid;grid-template-columns:48px 16px 1fr;gap:10px;align-items:center}
+.life-clock{font:500 14px var(--font-num)}
+.life-dot{position:relative;display:grid;place-items:center;height:100%}
+.life-dot:before{content:"";height:100%;width:1px;background:var(--life-border)}
+.life-dot:after{content:"";position:absolute;background:var(--block-color);width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 4px var(--calm-card)}
+.life-event{border-radius:14px;padding:14px;margin:4px 0;background:color-mix(in srgb,var(--block-color) 8%,var(--calm-card));overflow-wrap:anywhere}
+[aria-pressed=true] .life-event{box-shadow:inset 3px 0 var(--block-color)}
+.life-event small,.life-links small{display:block;margin-top:4px}
+.life-event>span:last-child{flex:none}
+.life-dial{display:flex;align-items:center;font-size:13px}
+.life-dial svg{width:48%;fill:currentColor}
+.life-dial circle[role]{cursor:pointer}
+.life-links button{background:var(--calm-card);border:1px solid var(--life-border);border-radius:16px;text-align:left;font-size:14px;font-weight:600;padding:16px}
+.life-links span{flex:1;overflow-wrap:anywhere}
+@media(hover:hover){
+.life-metric:hover,.life-intents button:hover,.life-ambience button:hover,.life-links button:hover{translate:0 -3px;box-shadow:0 9px 18px #15383a17}
+.life-metric:hover .life-art svg{transform:rotate(-6deg) scale(1.09)}
+.life-task-list button:hover,.life-controls button:hover,.life-overview button:hover,.life-filters button:hover,.life-add:hover{background:var(--life-hover)}
+.life-blocks button:hover{translate:3px 0}}
+@container (max-width:960px){
+.life-art svg{width:44px}
+.life-figures b{font-size:21px}
+.life-metrics{gap:10px}
+.life-metric-icon{top:9px;right:8px}
+.life-category{display:none}
+.life-welcome{max-width:65%}}
+@container (max-width:820px){
+.life-metrics{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+.life-metric{padding:15px;gap:10px}
+.life-metric:last-child:nth-child(odd){grid-column:1/-1}
+.life-columns{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}
+.life-hero:after{background:linear-gradient(90deg,#062e34,#09363be8 35%,transparent 69%)}}
+@container (max-width:640px){
+.life-hero{align-items:start;border-radius:21px;padding-bottom:150px}
+.life-scene{height:220px;width:max(100%,710px);inset:auto 0 0 auto}
+.life-hero:after{background:linear-gradient(0deg,transparent 95px,#09363b 218px)}
+.life-welcome{padding:16px 19px 0;max-width:100%}
+.life-welcome h1{font-size:clamp(27px,8.2cqw,36px);margin:6px 0}
+.life-intents{margin-top:15px;gap:6px}
+.life-intents button{padding:0 13px;font-size:12px;height:40px;gap:5px;background:#234c4d}
+.life-ambience{right:10px;bottom:10px}
+.life-overview h2,.life-section-heading h2{font-size:19px}
+.life-links{grid-auto-flow:row}
+.life-today{gap:15px}
+.life-metric{padding:13px 10px;gap:8px 4px}
+.life-art svg{width:38px}
+.life-figures{font-size:11px;gap:2px}
+.life-figures b{font-size:19px}
+.life-metric-info{font-size:12px}
+.life-metric-icon{top:6px;right:5px}
+.life-metric-icon svg{width:14px;height:14px}
+.life-today .calm-card{padding:16px}
+.life-controls{gap:4px}
+.life-controls button{padding:0 8px}
+.life-blocks button{grid-template-columns:40px 12px 1fr;gap:6px}}
+@container (max-width:375px){
+.life-art svg{width:32px}
+.life-figures{grid-column:1/-1}
+.life-metric-info{display:contents}
+.life-metric-icon{display:none}
+.life-water .life-metric-icon{display:block;top:auto;bottom:25px}
+.life-intents button{padding:0 9px}
+.life-section-heading h2 svg,.life-duration{display:none}}
+@media(prefers-reduced-motion:reduce){
+.life-today *{animation:none!important;transition:none!important}
+.life-ambience .life-motion-toggle{display:none}}

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
+import { AnimatePresence, motion, useScroll, useSpring, useReducedMotion } from 'motion/react';
 import {
+  AudioLines,
   BookMarked,
+  Box,
   BookOpen,
   Calendar,
   CheckSquare,
@@ -16,7 +18,7 @@ import {
   Home,
   LogIn,
   LogOut,
-  Menu,
+  LayoutGrid,
   Moon,
   Plus,
   Settings,
@@ -46,7 +48,7 @@ import { CalmHomeVehicleView } from './CalmHomeVehicleView';
 import { CalmNotesVaultView } from './CalmNotesVaultView';
 import { CalmAssistantDrawer } from './CalmAssistantDrawer';
 import { ScoobyAssistantOverlay } from './ScoobyAssistantOverlay';
-import { ScoobyMiniOrb } from './ScoobyOrb';
+import './LifeNavigation.css';
 
 interface Props {
   calm: CalmLifeState;
@@ -85,6 +87,35 @@ const NAV_ITEMS: Array<{ key: CalmTabKey; label: string; icon: React.ComponentTy
   { key: 'notes', label: 'Notes', icon: BookMarked },
 ];
 
+const MOBILE_TABS: CalmTabKey[] = ['today', 'calendar', 'health', 'money'];
+const TODAY_LABEL = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+
+function LifeBrand({ onHome }: { onHome: () => void }) {
+  return (
+    <button className="life-brand" type="button" aria-label="LifeOS home" title="LifeOS home" onClick={onHome}>
+      <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
+        <rect x="1" y="1" width="38" height="38" rx="12" fill="#096f68" />
+        <circle cx="26" cy="13" r="5.3" fill="#ffdb8c" />
+        <path d="M5 26 15.8 11.6Q17 10 18.2 11.6L31 29H8Z" fill="#a0e5d8" />
+        <path d="M6 28 15 18.5Q16 17.5 17 18.5L21 23 26 18Q27.2 17 28.5 18.6L35 27Q34 33 28 34H12Q7 33 6 28Z" fill="#49b7a7" />
+        <path d="M5 26Q11.5 22.5 20 27Q28.5 31.5 35 25Q34 31 29 33C22 36 20 26.5 5 28Z" fill="#f6fffa" />
+      </svg>
+      <span>LifeOS</span>
+    </button>
+  );
+}
+
+function TodayDate() {
+  const [date, setDate] = useState(() => new Date());
+  React.useEffect(() => {
+    const nextDay = new Date(date);
+    nextDay.setHours(24, 0, 0, 0);
+    const id = window.setTimeout(() => setDate(new Date()), Math.max(0, nextDay.getTime() - Date.now()));
+    return () => window.clearTimeout(id);
+  }, [date]);
+  return <time>{TODAY_LABEL.format(date)}</time>;
+}
+
 export function CalmAppShell({
   calm,
   lifecare,
@@ -117,11 +148,13 @@ export function CalmAppShell({
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [scoobyOpen, setScoobyOpen] = useState(false);
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
+  const reducedMotion = useReducedMotion();
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 260, damping: 32, restDelta: 0.001 });
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMoreOpen(false);
       if (e.altKey && e.key.toLowerCase() === 's') {
         e.preventDefault();
         setScoobyOpen((prev) => !prev);
@@ -137,7 +170,7 @@ export function CalmAppShell({
       setHealthMode(subHealth);
     }
     setMobileMoreOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: reducedMotion ? 'instant' : 'smooth' });
   };
 
   const handleQuickAddTask = (e: React.FormEvent) => {
@@ -166,158 +199,108 @@ export function CalmAppShell({
 
   const activeLabel = NAV_ITEMS.find((i) => i.key === activeTab)?.label || 'Today';
 
+  const goHome = () => navigate('today');
+  const openSettings = () => setSettingsOpen(true);
+  const syncLabel = !user ? 'Sign in to sync' : cloudSyncing ? 'Syncing…' : lastSyncedAt ? 'Synced' : 'Signed in';
+  const moreActive = !MOBILE_TABS.includes(activeTab);
+  const themeLabel = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+
   return (
-    <div
-      className="min-h-screen transition-colors duration-200"
-      style={{ backgroundColor: 'var(--calm-canvas)', color: 'var(--text)' }}
-    >
-      {/* Razor-thin top scroll progress hairline */}
-      <motion.div
-        aria-hidden="true"
-        style={{ scaleX }}
-        className="fixed top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-blue-500 via-indigo-500 to-emerald-400 origin-left z-50 pointer-events-none"
-      />
-      {/* ===== Desktop Slim Left Sidebar ===== */}
-      <aside className="hidden md:flex fixed left-0 top-0 bottom-0 w-[68px] z-40 flex-col items-center justify-between py-3 bg-white/95 dark:bg-slate-900/95 border-r border-slate-200/80 dark:border-slate-800 backdrop-blur-md">
-        <div className="flex flex-col items-center gap-2 w-full min-h-0 flex-1 overflow-y-auto no-scrollbar">
-          <button
-            type="button"
-            onClick={() => setQuickAddOpen(true)}
-            className="w-10 h-10 shrink-0 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/25 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer mb-1"
-            title="Quick add"
-            aria-label="Quick add"
-          >
-            <Plus className="w-5 h-5" strokeWidth={2.5} />
-          </button>
-
-          <nav className="flex flex-col items-center gap-1 w-full px-2">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => navigate(item.key)}
-                  className={`group relative w-10 h-10 shrink-0 rounded-2xl flex items-center justify-center transition-colors cursor-pointer ${
-                    isActive
-                      ? 'text-blue-600 dark:text-blue-400'
-                      : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                  title={item.label}
-                  aria-label={item.label}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="calmActiveNav"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-2xl bg-blue-50 dark:bg-blue-950/70 shadow-xs"
-                    />
-                  )}
-                  <Icon className="relative z-10 w-[19px] h-[19px]" />
-                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all absolute left-14 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg">
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="flex flex-col items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            title={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
-          >
-            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+    <div className="life-shell">
+      <motion.div aria-hidden="true" style={{ scaleX: reducedMotion ? scrollYProgress : scaleX }} className="life-scroll-progress" />
+      <aside className="life-rail">
+        <LifeBrand onHome={goHome} />
+        <nav aria-label="Main" className="life-rail-nav">
+          {NAV_ITEMS.map(({ key, label, icon: Icon }) => (
+            <React.Fragment key={key}>
+              {key === 'family' && <div className="life-nav-divider"><span>Personal</span></div>}
+              <button
+                className="life-nav-link"
+                type="button"
+                onClick={() => navigate(key)}
+                title={label}
+                aria-label={label}
+                aria-current={activeTab === key ? 'page' : undefined}
+              >
+                {activeTab === key && (
+                  <motion.span
+                    className="life-nav-highlight"
+                    layoutId="calmActiveNav"
+                    transition={{ type: 'spring', stiffness: 490, damping: 38 }}
+                  />
+                )}
+                <Icon className="life-nav-symbol" />
+                <span className="life-nav-label">{label}</span>
+              </button>
+            </React.Fragment>
+          ))}
+        </nav>
+        <div className="life-rail-footer">
+          <button type="button" className="life-nav-link" onClick={openSettings} title="Settings" aria-label="Settings">
+            <Settings className="life-nav-symbol" />
+            <span className="life-nav-label">Settings</span>
           </button>
           <button
             type="button"
-            onClick={user ? onSignOut : onSignIn}
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            title={user ? `Synced (${user.email})` : 'Sign in to sync'}
+            className="life-nav-link life-sync-link"
+            onClick={user ? openSettings : onSignIn}
+            title={user ? syncLabel + ' · Manage sync' : syncLabel}
+            aria-label={user ? syncLabel + ' · Manage sync' : syncLabel}
           >
-            {user ? (
-              <Cloud className={`w-4 h-4 ${cloudSyncing ? 'text-blue-500 animate-pulse' : 'text-emerald-500'}`} />
-            ) : (
-              <LogIn className="w-4 h-4" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            title="Settings"
-          >
-            <Settings className="w-4 h-4" />
+            {user ? <Cloud className={cloudSyncing ? 'life-nav-symbol animate-pulse' : 'life-nav-symbol'} /> : <LogIn className="life-nav-symbol" />}
+            <span className="life-nav-label">{syncLabel}</span>
           </button>
         </div>
       </aside>
 
-      {/* ===== Mobile Compact Top App Bar (< md) ===== */}
-      <header className="md:hidden sticky top-0 z-30 h-13 px-4 flex items-center justify-between bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            onClick={() => navigate('today')}
-            className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0"
-            aria-label="Home"
-          >
-            <Home className="w-3.5 h-3.5" />
-          </button>
-          <span className="font-serif-editorial text-lg font-medium truncate text-slate-900 dark:text-white">
-            {activeLabel}
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setScoobyOpen(true)}
-            className="h-9 px-3 rounded-full bg-gradient-to-r from-sky-600 to-teal-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
-            aria-label="Open SCOOBY voice assistant"
-          >
-            <ScoobyMiniOrb active={scoobyOpen} />
-            <span>SCOOBY</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setQuickAddOpen(true)}
-            className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-sm"
-            aria-label="Quick add"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300"
-            aria-label="Toggle theme"
-          >
-            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300"
-            aria-label="Settings"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
-        </div>
-      </header>
-
-      {/* ===== Main Content Area ===== */}
-      <main className="md:pl-[68px] pb-24 md:pb-8">
-        <div className="max-w-6xl mx-auto px-4 sm:px-7 lg:px-10 pt-5 sm:pt-7">
-          <AnimatePresence mode="wait">
+      <main className="life-main">
+        <header className="life-toolbar">
+          <div className="life-toolbar-inner">
+            <LifeBrand onHome={goHome} />
+            <div className="life-page-label">
+              <strong>{activeLabel}</strong>
+              <TodayDate />
+            </div>
+            <div className="life-actions">
+              <button type="button" className="life-tool life-desktop-tool" onClick={() => setNotesOpen(true)} aria-label="Scratchpad" title="Scratchpad">
+                <StickyNote />
+              </button>
+              <button type="button" className="life-tool life-desktop-tool" onClick={() => setWorldOpen(true)} aria-label="3D World" title="3D World">
+                <Box />
+              </button>
+              <button type="button" className="life-tool life-desktop-tool" onClick={() => setAssistantOpen(true)} aria-label="Assistant" title="Assistant">
+                <Sparkles />
+              </button>
+              <button type="button" className="life-tool" onClick={onToggleTheme} aria-label={themeLabel} title={themeLabel}>
+                {isDark ? <Sun /> : <Moon />}
+              </button>
+              <button type="button" className="life-tool life-mobile-tool" onClick={openSettings} title="Settings" aria-label="Settings">
+                <Settings />
+              </button>
+              <button
+                type="button"
+                onClick={() => setScoobyOpen(true)}
+                className="life-tool life-voice"
+                aria-label="Open SCOOBY voice assistant"
+                title="SCOOBY Voice (Alt+S)"
+              >
+                <AudioLines />
+              </button>
+              <button type="button" className="life-tool life-quick" onClick={() => setQuickAddOpen(true)} aria-label="Quick add" title="Quick add">
+                <Plus />
+                <span>Quick add</span>
+              </button>
+            </div>
+          </div>
+        </header>
+        <div className="life-content">
+          <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0, y: 12, scale: 0.994 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.996 }}
-              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              initial={{ opacity: 0, y: 7 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.09 } }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             >
               {activeTab === 'today' && (
                 <CalmTodayView
@@ -376,79 +359,28 @@ export function CalmAppShell({
         </div>
       </main>
 
-      {/* ===== Floating Bottom-Right SCOOBY, Assistant, Notes & 3D World Buttons (Desktop) ===== */}
-      <div className="hidden md:flex fixed bottom-5 right-5 z-30 items-center gap-2">
+      <nav className="life-tabs" aria-label="Mobile navigation">
+        {NAV_ITEMS.filter(({ key }) => MOBILE_TABS.includes(key)).map(({ key, label, icon: Icon }) => (
+          <button
+            key={key}
+            type="button"
+            aria-current={activeTab === key ? 'page' : undefined}
+            onClick={() => navigate(key)}
+          >
+            {activeTab === key && <motion.span layoutId="lifeActiveTab" className="life-nav-highlight" transition={{ type: 'spring', stiffness: 510, damping: 39 }} />}
+            <Icon className="life-nav-symbol" />
+            <span className="life-nav-label">{label}</span>
+          </button>
+        ))}
         <button
           type="button"
-          onClick={() => setScoobyOpen(true)}
-          aria-label="Open SCOOBY voice assistant"
-          title="SCOOBY Voice (Alt+S)"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-gradient-to-r from-sky-600 via-cyan-600 to-teal-500 hover:brightness-105 text-white shadow-lg shadow-sky-600/30 text-xs font-semibold transition-transform hover:-translate-y-0.5 cursor-pointer whitespace-nowrap"
-        >
-          <ScoobyMiniOrb active={scoobyOpen} />
-          SCOOBY
-        </button>
-        <button
-          type="button"
-          onClick={() => setAssistantOpen(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-105 text-white shadow-lg shadow-blue-600/25 text-xs font-semibold transition-transform hover:-translate-y-0.5 cursor-pointer"
-        >
-          <Sparkles className="w-4 h-4" />
-          Assistant
-        </button>
-        <button
-          type="button"
-          onClick={() => setWorldOpen(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-600/25 text-xs font-semibold transition-transform hover:-translate-y-0.5 cursor-pointer"
-        >
-          <Compass className="w-4 h-4" />
-          3D World
-        </button>
-        <button
-          type="button"
-          onClick={() => setNotesOpen(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 transition-transform hover:-translate-y-0.5 cursor-pointer"
-        >
-          <StickyNote className="w-4 h-4 text-blue-600" />
-          Notes
-        </button>
-      </div>
-
-      {/* ===== Mobile Fixed Bottom Tab Bar (< md, 64px high) ===== */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 px-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-5 items-center">
-        {([
-          { key: 'today', label: 'Today', icon: Home },
-          { key: 'calendar', label: 'Calendar', icon: Calendar },
-          { key: 'health', label: 'Health', icon: HeartPulse },
-          { key: 'money', label: 'Money', icon: Wallet },
-        ] as const).map((item) => {
-          const Icon = item.icon;
-          const active = activeTab === item.key;
-          return (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => navigate(item.key)}
-              className={`flex flex-col items-center justify-center gap-0.5 h-12 rounded-xl transition-colors ${
-                active ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'
-              }`}
-            >
-              <Icon className="w-5 h-5" />
-              <span className="text-[10px] font-semibold">{item.label}</span>
-            </button>
-          );
-        })}
-        <button
-          type="button"
+          aria-expanded={mobileMoreOpen}
+          aria-current={moreActive ? 'page' : undefined}
           onClick={() => setMobileMoreOpen(true)}
-          className={`flex flex-col items-center justify-center gap-0.5 h-12 rounded-xl transition-colors ${
-            ['plans', 'family', 'reading', 'journal', 'docs', 'home', 'notes'].includes(activeTab)
-              ? 'text-blue-600 dark:text-blue-400'
-              : 'text-slate-500 dark:text-slate-400'
-          }`}
         >
-          <Menu className="w-5 h-5" />
-          <span className="text-[10px] font-semibold">More</span>
+          {moreActive && <motion.span layoutId="lifeActiveTab" className="life-nav-highlight" transition={{ type: 'spring', stiffness: 510, damping: 39 }} />}
+          <LayoutGrid className="life-nav-symbol" />
+          <span className="life-nav-label">More</span>
         </button>
       </nav>
 
@@ -469,10 +401,15 @@ export function CalmAppShell({
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-            className="w-full rounded-t-3xl bg-white dark:bg-slate-900 p-5 pb-8 space-y-4 shadow-2xl"
+            className="life-more w-full rounded-t-3xl bg-white dark:bg-slate-900 p-5 space-y-4 shadow-2xl"
+            role="dialog"
+            aria-label="More sections"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" />
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold">More</h2>
+              <button type="button" className="life-tool" aria-label="Close menu" onClick={() => setMobileMoreOpen(false)}><X /></button>
+            </div>
             <div className="grid grid-cols-4 gap-3">
               {([
                 { key: 'plans', label: 'Plans', icon: Compass, color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 dark:text-indigo-300' },
@@ -488,8 +425,9 @@ export function CalmAppShell({
                   <button
                     key={it.key}
                     type="button"
+                    aria-current={activeTab === it.key ? 'page' : undefined}
                     onClick={() => navigate(it.key)}
-                    className="flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800"
+                    className="flex flex-col items-center gap-1.5 py-2 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
                     <span className={`w-11 h-11 rounded-2xl flex items-center justify-center ${it.color}`}>
                       <Icon className="w-5 h-5" />
