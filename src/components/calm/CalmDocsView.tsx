@@ -1,3 +1,6 @@
+import './Documents.css';
+import art from '../../assets/images/docs_vault_hero_1797851170696.jpg';
+import { Files, CalendarClock, CalendarX2, FolderOpen, X, ChevronDown, FileJson, Printer, Table2 } from 'lucide-react';
 import React, { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -90,10 +93,19 @@ export function CalmDocsView({
     () => computeDocsSummary(docs, Math.max(0, folderSummaries.length - 1)),
     [docs, folderSummaries.length]
   );
-
+  const [scope,setScope]=useState('All');
+  const [order,setOrder]=useState('Default');
+  const [foldersOpen,setFoldersOpen]=useState(false);
+  function clearFilters(){
+    setSearch('');setActiveCategory('All');setActiveFolder('All');setScope('All');setOrder('Default');
+  }
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return docs.filter((d) => {
+    const result=docs.filter(d=>{
+      const status=getDocExpiryMeta(d.expiryDate)?.status;
+      if(scope==='Locked'&&!d.locked)return false;
+      if(scope==='Expired'&&status!=='expired')return false;
+      if(scope==='Due soon'&&status!=='soon'&&status!=='upcoming')return false;
       if (activeCategory !== 'All' && d.category !== activeCategory) return false;
       if (activeFolder !== 'All' && d.folder !== activeFolder) return false;
       if (!q) return true;
@@ -103,7 +115,12 @@ export function CalmDocsView({
         .toLowerCase()
         .includes(q);
     });
-  }, [docs, search, activeCategory, activeFolder, unlockedIds]);
+    if(order==='Name')result.sort((a,b)=>a.title.localeCompare(b.title));
+    else if(order==='Expiry'||(order==='Default'&&['Due soon','Expired'].includes(scope)))
+      result.sort((a,b)=>(a.expiryDate||'z').localeCompare(b.expiryDate||'z'));
+    else if(order==='Newest')result.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+    return result;
+  }, [scope,order,docs,search,activeCategory,activeFolder,unlockedIds]);
 
   const handlePickedFile = (file?: File | null) => {
     if (!file) return;
@@ -147,6 +164,7 @@ export function CalmDocsView({
     setLocked(false);
     setShowAdd(false);
     setConfettiKey((k) => k + 1);
+    clearFilters();
     setFeedback(`Saved "${item.title}" to ${item.folder}.`);
   };
 
@@ -205,61 +223,20 @@ export function CalmDocsView({
   };
 
   return (
-    <div className="space-y-6 relative pb-24 sm:pb-20">
+    <div className="folio relative pb-24">
       <ConfettiBurst trigger={confettiKey} count={18} radius={95} />
 
-      <CalmSectionHeader
-        title="Document Organizer"
-        subtitle="3D interactive folders, renewal rings, camera scan metadata, and private locked entries — 100% free with zero Email clutter."
-        right={
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={handleBackupJson}
-              className="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5" /> Backup JSON
-            </button>
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer whitespace-nowrap"
-            >
-              CSV
-            </button>
-            <button
-              type="button"
-              onClick={handleExportPdf}
-              className="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer whitespace-nowrap"
-            >
-              Print PDF
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowAdd((v) => !v)}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 text-white shadow-md shadow-indigo-500/25 inline-flex items-center gap-1.5 hover:brightness-105 transition cursor-pointer whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Document
-            </button>
-          </div>
-        }
-      />
-
-      {/* Editorial 3D Vault Hero Banner */}
-      <DocsVaultHeroBanner summary={summary} />
-
-      {/* Colorful Animated Category Distribution Bar */}
-      <DocsCategoryBar summary={summary} />
-
-      {/* Safety Banner */}
-      <div className="rounded-2xl border border-amber-200 bg-amber-50/90 dark:border-amber-900/60 dark:bg-amber-950/30 px-4 py-3 flex items-start gap-3">
-        <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-        <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-          <strong>Safety notice:</strong> Never store banking passwords, ATM PINs, CVV numbers, or login credentials in
-          this organizer. File uploads &amp; camera scans save document metadata only — keep original files safely on
-          your device or Google Drive.
-        </p>
-      </div>
+      <section className="folio-cover">
+        <img src={art} alt=""/>
+        <div className="folio-spark" aria-hidden="true">✦</div>
+        <div className="folio-copy">
+          <small><FolderOpen/>Personal library</small>
+          <h1>Documents</h1>
+          <p>{docs.length} entries · {summary.expiringSoon-summary.expired} expiring in 45 days</p>
+          <button aria-expanded={showAdd} onClick={()=>setShowAdd(!showAdd)}>{showAdd?<><X/>Close form</>:<><Plus/>Add entry</>}</button>
+          <button aria-expanded={foldersOpen} onClick={()=>{setFoldersOpen(!foldersOpen);setShowAdd(false)}}><FolderOpen/>Folders</button>
+        </div>
+      </section>
 
       <AnimatePresence>
         {feedback && (
@@ -292,6 +269,7 @@ export function CalmDocsView({
           >
             <CalmCard>
               <form onSubmit={handleAdd} className="space-y-4">
+                <p className="text-sm">Only file details and notes are saved. Keep the original file or photo separately. Leave out passwords, PINs and security codes.</p>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Add Document Entry</h2>
                   <div className="flex items-center gap-2">
@@ -415,29 +393,34 @@ export function CalmDocsView({
         )}
       </AnimatePresence>
 
-      {/* 3D Interactive Folder Carousel */}
+      <nav aria-label="Document filters" className="folio-scopes">
+        {([['All',Files,docs.length],['Due soon',CalendarClock,summary.expiringSoon-summary.expired],['Expired',CalendarX2,summary.expired],['Locked',Lock,docs.filter(d=>d.locked).length]] as const).map(([name,Icon,count])=>
+          <button key={name} aria-pressed={scope===name} onClick={()=>{clearFilters();setScope(name)}}><Icon/><b>{count}</b><span>{name}</span></button>)}
+      </nav>
+      {foldersOpen && <div className="folio-drawer">
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2 px-1">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Vault Folders</h3>
           <span className="text-xs text-slate-500 dark:text-slate-400">
-            Hover to peek · click to filter
+            Choose a folder
           </span>
         </div>
         <Folder3DCarousel
           folders={folderSummaries}
           activeFolder={activeFolder}
-          onSelect={setActiveFolder}
+          onSelect={name=>{setActiveFolder(name);setFoldersOpen(false)}}
         />
       </div>
-
+        <DocsCategoryBar summary={summary}/>
+      </div>}
       {/* Search + Category + View Mode Toolbar */}
-      <div className="rounded-2xl bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-800 p-3.5 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+      <div className="folio-tools">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
-            value={search}
+            type="search" aria-label="Search documents" value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search title, category, folder, or notes..."
+            placeholder="Search documents and notes"
             className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm"
           />
         </div>
@@ -447,7 +430,7 @@ export function CalmDocsView({
           aria-label="Filter by document category"
           className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm"
         >
-          <option value="All">All 12 categories</option>
+          <option value="All">All categories</option>
           {DOCUMENT_CATEGORIES.map((c) => (
             <option key={c} value={c}>
               {c}
@@ -455,7 +438,9 @@ export function CalmDocsView({
           ))}
         </select>
 
-        {/* Segmented View Toggle: 3D Cards vs Compact List */}
+        <select aria-label="Sort documents" value={order} onChange={e=>setOrder(e.target.value)}>
+          <option value="Default">Sort by</option><option value="Expiry">Expiry date</option><option value="Name">Name A–Z</option><option value="Newest">Newest first</option>
+        </select>
         <div
           role="group"
           aria-label="Document view mode"
@@ -463,7 +448,7 @@ export function CalmDocsView({
         >
           {(
             [
-              { key: '3d', label: '3D Grid', Icon: LayoutGrid },
+              { key: '3d', label: 'Grid', Icon: LayoutGrid },
               { key: 'list', label: 'List', Icon: List },
             ] as const
           ).map(({ key, label, Icon }) => {
@@ -472,7 +457,7 @@ export function CalmDocsView({
               <button
                 key={key}
                 type="button"
-                onClick={() => setViewMode(key)}
+                aria-pressed={active} onClick={() => setViewMode(key)}
                 className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                   active ? 'text-white' : 'text-slate-600 dark:text-slate-300'
                 }`}
@@ -491,7 +476,13 @@ export function CalmDocsView({
           })}
         </div>
       </div>
-
+      <div className="folio-row">
+        <strong>{filtered.length} {filtered.length===1?'entry':'entries'}{activeFolder!=='All'?' · '+activeFolder:''}</strong>
+        {(scope!=='All'||activeFolder!=='All'||activeCategory!=='All'||search||order!=='Default')&&<button onClick={clearFilters}>Clear filters</button>}
+        <details><summary><Download/>Export<ChevronDown/></summary>
+          <div><b>All documents</b><button onClick={handleExportCsv}><Table2/>CSV</button><button onClick={handleExportPdf}><Printer/>Print PDF</button><button onClick={handleBackupJson}><FileJson/>JSON backup</button><p>JSON includes locked notes.</p></div>
+        </details>
+      </div>
       {/* Document Display: 3D Tilt/Flip Cards OR Compact List */}
       <AnimatePresence mode="wait">
         {filtered.length === 0 ? (
@@ -502,7 +493,7 @@ export function CalmDocsView({
             exit={{ opacity: 0 }}
             className="calm-card"
           >
-            <DocsEmpty3D text="No documents match this filter yet. Add a document to build your 3D vault." />
+            <DocsEmpty3D text="No matching entries. Try another filter or add an entry." />
           </motion.div>
         ) : viewMode === '3d' ? (
           <motion.div

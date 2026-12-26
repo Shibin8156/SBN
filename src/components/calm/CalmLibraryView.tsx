@@ -1,15 +1,28 @@
+import './Reading.css';
+import { Library, NotebookPen, ChevronLeft, ChevronRight, ExternalLink, Bookmark, BookOpenText, Search } from 'lucide-react';
+import { rows, uid, upsertRow } from '../../lib/store';
+import type { LifeCareStore } from '../../lib/types';
+import { nowInKolkata } from '../../lib/calculations';
+const readings=[
+  ['Psalm 23','The LORD is my shepherd; I shall not want.','He maketh me to lie down in green pastures: he leadeth me beside the still waters.','He restoreth my soul: he leadeth me in the paths of righteousness for his name’s sake.','Yea, though I walk through the valley of the shadow of death, I will fear no evil: for thou art with me; thy rod and thy staff they comfort me.','Thou preparest a table before me in the presence of mine enemies: thou anointest my head with oil; my cup runneth over.','Surely goodness and mercy shall follow me all the days of my life: and I will dwell in the house of the LORD for ever.'],
+  ['John 1:1–3','In the beginning was the Word, and the Word was with God, and the Word was God.','The same was in the beginning with God.','All things were made by him; and without him was not any thing made that was made.'],
+  ['Psalm 121','I will lift up mine eyes unto the hills, from whence cometh my help.','My help cometh from the LORD, which made heaven and earth.','He will not suffer thy foot to be moved: he that keepeth thee will not slumber.','Behold, he that keepeth Israel shall neither slumber nor sleep.','The LORD is thy keeper: the LORD is thy shade upon thy right hand.','The sun shall not smite thee by day, nor the moon by night.','The LORD shall preserve thee from all evil: he shall preserve thy soul.','The LORD shall preserve thy going out and thy coming in from this time forth, and even for evermore.'],
+  ['Matthew 5:1–4','And seeing the multitudes, he went up into a mountain: and when he was set, his disciples came unto him:','And he opened his mouth, and taught them, saying,','Blessed are the poor in spirit: for theirs is the kingdom of heaven.','Blessed are they that mourn: for they shall be comforted.']
+];
 import React, { useState } from 'react';
 import { BookOpen, Check, Film, Flame, RotateCw, Trash2 } from 'lucide-react';
 import type { CalmLifeState, WatchlistItem } from '../../lib/calmLifeTypes';
 import { AnimatedNumber, CalmCard, CalmSectionHeader, ConfettiBurst, ProgressRing } from './CalmPrimitives';
 
 interface Props {
+  lifecare:LifeCareStore;
+  patch:(fn:(s:LifeCareStore)=>LifeCareStore)=>void;
   calm: CalmLifeState;
   onUpdateCalm: (updater: (prev: CalmLifeState) => CalmLifeState) => void;
   toast: (msg: string) => void;
 }
 
-export function CalmLibraryView({ calm, onUpdateCalm, toast }: Props) {
+export function CalmLibraryView({ lifecare, patch, calm, onUpdateCalm, toast }: Props) {
   const [shelfFilter, setShelfFilter] = useState<'all' | 'read' | 'reading' | 'want'>('all');
   const [cardIdx, setCardIdx] = useState(0);
   const [revealed, setRevealed] = useState(false);
@@ -78,27 +91,87 @@ export function CalmLibraryView({ calm, onUpdateCalm, toast }: Props) {
   };
 
   // Seeded 12-week heatmap intensity
-  const heatCells = Array.from({ length: 84 }).map((_, i) => ((i * 19 + 7) % 5));
-
-  return (
-    <div className="space-y-5 pb-10">
-      <CalmSectionHeader
-        title="Reading & learning"
-        subtitle="Your reading life and language practice at a glance. Pull a book off the shelf, log your pages, and keep the streak warm."
-        right={
-          <div className="flex items-center gap-4">
-            <div className="text-right">
-              <div className="font-mono-num text-xl font-bold text-slate-900 dark:text-white">{readCount}</div>
-              <div className="text-[10px] text-slate-400">books read</div>
-            </div>
-            <div className="text-right">
-              <div className="font-mono-num text-xl font-bold text-pink-600 dark:text-pink-400">{calm.flashcardStreak}</div>
-              <div className="text-[10px] text-slate-400">day streak</div>
-            </div>
-          </div>
-        }
-      />
-
+  const journal=rows(lifecare,'bible').slice().sort((a,b)=>b.created.localeCompare(a.created));
+  const [tab,setTab]=useState('Bible');
+  const [ref,setRef]=useState(()=>journal[0]?.passage||readings[0][0]);
+  const [draft,setDraft]=useState(ref);
+  const [note,setNote]=useState('');
+  const [filter,setFilter]=useState('');
+  const [size,setSize]=useState(20);
+  const idx=readings.findIndex(([title])=>title.toLowerCase().replace('–','-')===ref.toLowerCase().replace('–','-'));
+  const matches=journal.filter(j=>(j.passage+' '+(j.note||'')).toLowerCase().includes(filter.trim().toLowerCase()));
+  function select(title:string){
+    if(!title.trim())return;
+    setRef(title.trim());setTab('Bible');
+  }
+  function write(){
+    if(!note.trim()) setDraft(ref);
+    setTab('Journal');
+  }
+  return <div className="scripture pb-12">
+    <section className="dawn">
+      <svg viewBox="0 0 400 220" aria-hidden="true">
+        <defs>
+          <linearGradient id="paper-light"><stop stopColor="#ffedb9"/><stop offset=".7" stopColor="#fffdf0"/><stop offset="1" stopColor="#deb27c"/></linearGradient>
+          <radialGradient id="halo"><stop stopColor="#fff8bb"/><stop offset="1" stopColor="#ffbd69" stopOpacity="0"/></radialGradient>
+        </defs>
+        <circle cx="222" cy="105" r="153" fill="url(#halo)"/>
+        <g className="rays" stroke="#fff6b6" opacity=".55">{Array.from({length:30},(_,i)=><path key={i} d="M222 52V-30" transform={'rotate('+i*12+' 222 105)'}/>)}</g>
+        <circle cx="222" cy="105" r="55" fill="#fff4bc"/>
+        <path fill="#a06a98" d="M0 186L119 86L200 148L300 108L400 47V220H0"/>
+        <path fill="#574784" d="M0 180L77 133L206 181L360 116L400 125V220H0"/>
+        <path fill="#302d66" d="M0 186Q150 135 244 188Q344 137 400 148V220H0"/>
+        <path stroke="#743d39" strokeWidth="9" d="M222 42V151M194 71H250"/>
+        <g className="pages">
+        <path d="M83 177L113 125H331L361 177L224 203Z" fill="#4e283d" stroke="#ebad55" strokeWidth="5"/>
+        {[0,1].map(i=><g key={i} transform={i?'translate(444 0) scale(-1 1)':''}>
+          <path d="M222 194Q171 167 94 175L115 121Q184 110 222 138Z" fill="#d79b63"/>
+          <path d="M222 188Q166 159 96 169L119 117Q184 107 222 138Z" fill="url(#paper-light)"/>
+          <path d="M222 185Q161 151 101 162L124 112Q182 105 222 138Z" fill="url(#paper-light)"/>
+          {[0,1,2,3,4].map(j=><path key={j} d="M133 120Q174 117 209 137" stroke="#b69673" fill="none" transform={'translate('+(-j*1.8)+' '+j*7+')'}/>)}
+        </g>)}
+        <path fill="#b9354a" d="M245 163L260 158L273 202L261 197L254 207Z"/>
+        </g>
+      </svg>
+      <div><small><BookOpenText/>Reading</small><h1>Holy Bible</h1>
+      <button onClick={()=>{setTab('Bible');requestAnimationFrame(()=>document.getElementById('passage')?.scrollIntoView({block:'start'}))}}><BookOpen/>Read</button>
+      <button onClick={write}><NotebookPen/>Reflect</button></div>
+    </section>
+    <nav aria-label="Reading sections">{([['Bible',BookOpen],['Journal',NotebookPen],['Books',Library],['Practice',RotateCw],['Watchlist',Film]] as const).map(([label,Icon])=><button key={label} aria-pressed={tab===label} onClick={()=>setTab(label)}><Icon/>{label}</button>)}</nav>
+    <div className="read-page space-y-4" key={tab}>
+    {tab==='Bible' && <>
+      <article className="leaf" id="passage">
+        <div className="leaf-line"><small><Bookmark/> {ref===journal[0]?.passage?'Last logged':'Selected passage'} {idx>=0?' · KJV':''}</small>
+        <button disabled={size<=16} aria-label="Smaller text" onClick={()=>setSize(size-2)}>A−</button><button disabled={size>=30} aria-label="Larger text" onClick={()=>setSize(size+2)}>A+</button></div>
+        <div className="leaf-line">
+        <button aria-label="Previous selection" onClick={()=>select(readings[idx<=0?readings.length-1:idx-1][0])}><ChevronLeft/></button>
+        <h2>{ref}</h2>
+        <button aria-label="Next selection" onClick={()=>select(readings[(idx+1)%readings.length][0])}><ChevronRight/></button></div>
+        {idx>=0 && <div key={ref} className="verses" style={{fontSize:size}}>{readings[idx].slice(1).map((line,i)=><p key={i}><sup>{i+1}</sup>{line}</p>)}</div>}
+        <div className="leaf-line"><button onClick={write}><NotebookPen/>Reflect</button>
+        <a href={'https://www.biblegateway.com/passage/?search='+encodeURIComponent(ref.replace('–','-'))+'&version=KJV'} target="_blank" rel="noreferrer">Bible Gateway <ExternalLink/></a></div>
+      </article>
+      <form className="leaf" onSubmit={e=>{e.preventDefault();select(String(new FormData(e.currentTarget).get('reference')||''));document.getElementById('passage')?.scrollIntoView()}}>
+        <h3>Find a passage</h3><p>Four selections are available offline. Open other passages in Bible Gateway.</p>
+        <div className="leaf-line"><input name="reference" required placeholder="e.g. Romans 8" aria-label="Bible reference"/><button><Search/>Find</button></div>
+        <div className="leaf-line flex-wrap">{readings.map(([title])=><button key={title} onClick={()=>{select(title);document.getElementById('passage')?.scrollIntoView()}} type="button">{title}</button>)}</div>
+      </form>
+    </>}
+    {tab==='Journal' && <>
+      <form className="leaf space-y-3" onSubmit={e=>{e.preventDefault();if(!draft.trim())return;
+        const entry={id:uid(),created:new Date().toISOString(),date:nowInKolkata().date,passage:draft.trim(),note:note.trim()};
+        patch(s=>upsertRow(s,'bible',entry));setRef(entry.passage);setNote('');setFilter('');toast('Reading saved');
+      }}>
+        <h3>Reading journal</h3>
+        <input required aria-label="Passage" value={draft} onChange={e=>setDraft(e.target.value)}/>
+        <textarea rows={3} placeholder="What stayed with you? (optional)" aria-label="Reflection" value={note} onChange={e=>setNote(e.target.value)}/>
+        <button disabled={!draft.trim()}><Check/>Save reading</button>
+      </form>
+      <div className="leaf space-y-3"><input aria-label="Search journal" type="search" placeholder="Search passages and reflections" value={filter} onChange={e=>setFilter(e.target.value)}/>
+      {!matches.length && <p>{filter?'No matching entries.':'Your saved readings will appear here.'}</p>}
+      {matches.map(j=><div className="border-t pt-3" key={j.id}><div className="leaf-line"><button onClick={()=>select(j.passage)}>{j.passage}</button><time>{j.date}</time></div><p className="whitespace-pre-wrap">{j.note}</p></div>)}</div>
+    </>}
+    {tab==='Books' && <>
       {/* Reading now */}
       {currentBook && (
         <CalmCard className="relative overflow-visible">
@@ -186,6 +259,109 @@ export function CalmLibraryView({ calm, onUpdateCalm, toast }: Props) {
         </div>
       </CalmCard>
 
+      {/* Your shelf (colorful vertical book spines) */}
+      <CalmCard>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-violet-500" />
+            Your shelf
+          </h2>
+          <div className="flex gap-1.5">
+            {(['all', 'read', 'reading', 'want'] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setShelfFilter(f)}
+                className={`px-3 py-1 rounded-full text-xs font-semibold capitalize cursor-pointer ${
+                  shelfFilter === f
+                    ? 'bg-slate-900 dark:bg-blue-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="flex items-end gap-2 overflow-x-auto no-scrollbar pb-2 pt-2 border-b-8 border-slate-200 dark:border-slate-700 rounded-b-lg">
+          {shelfBooks.map((b, i) => (
+            <div
+              key={b.id}
+              className="relative w-12 sm:w-14 shrink-0 rounded-t-lg text-white flex items-center justify-center p-2 shadow-md hover:-translate-y-3 hover:shadow-xl transition-all duration-300 cursor-pointer overflow-hidden"
+              style={{
+                height: `${132 + (i % 3) * 18}px`,
+                background: `linear-gradient(180deg, ${b.color}, ${b.accent})`,
+              }}
+              title={`${b.title} — ${b.author}`}
+            >
+              <span className="absolute inset-y-0 left-1 w-1 bg-white/20 rounded-full pointer-events-none" />
+              <span className="absolute inset-x-0 top-2.5 h-0.5 bg-white/30 pointer-events-none" />
+              <span className="absolute inset-x-0 bottom-2.5 h-0.5 bg-white/30 pointer-events-none" />
+              <span
+                className="text-[11px] font-bold whitespace-nowrap drop-shadow-xs"
+                style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+              >
+                {b.title.slice(0, 18)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </CalmCard>
+
+        <CalmCard>
+          <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white mb-1">
+            Next up
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+            Queued books waiting on your shelf.
+          </p>
+          <div className="space-y-3">
+            {calm.books
+              .filter((b) => b.status === 'want')
+              .slice(0, 4)
+              .map((b) => (
+                <div
+                  key={b.id}
+                  className="flex items-center gap-3 rounded-2xl p-2.5 bg-slate-50 dark:bg-slate-800/60"
+                >
+                  <span
+                    className="w-8 h-11 rounded-md shrink-0 shadow-xs"
+                    style={{ background: `linear-gradient(145deg, ${b.color}, ${b.accent})` }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{b.title}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      {b.author} · {b.pages} pages
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onUpdateCalm((c) => ({
+                        ...c,
+                        books: c.books.map((bk) =>
+                          bk.id === b.id
+                            ? { ...bk, status: 'reading' }
+                            : bk.status === 'reading'
+                            ? { ...bk, status: 'want' }
+                            : bk
+                        ),
+                      }));
+                      toast(`Now reading "${b.title}"`);
+                    }}
+                    className="px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold hover:border-blue-400 cursor-pointer shrink-0"
+                  >
+                    Start
+                  </button>
+                </div>
+              ))}
+            {calm.books.filter((b) => b.status === 'want').length === 0 && (
+              <p className="text-xs text-slate-400">Your queue is clear — add another book soon.</p>
+            )}
+          </div>
+        </CalmCard>
+    </>}
+    {tab==='Practice' && <>{!activeCard && <p>No flashcards yet.</p>}
       {/* Flashcard trainer */}
       {activeCard && (
         <CalmCard>
@@ -273,141 +449,8 @@ export function CalmLibraryView({ calm, onUpdateCalm, toast }: Props) {
         </CalmCard>
       )}
 
-      {/* Your shelf (colorful vertical book spines) */}
-      <CalmCard>
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-violet-500" />
-            Your shelf
-          </h2>
-          <div className="flex gap-1.5">
-            {(['all', 'read', 'reading', 'want'] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setShelfFilter(f)}
-                className={`px-3 py-1 rounded-full text-xs font-semibold capitalize cursor-pointer ${
-                  shelfFilter === f
-                    ? 'bg-slate-900 dark:bg-blue-600 text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                {f}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="flex items-end gap-2 overflow-x-auto no-scrollbar pb-2 pt-2 border-b-8 border-slate-200 dark:border-slate-700 rounded-b-lg">
-          {shelfBooks.map((b, i) => (
-            <div
-              key={b.id}
-              className="relative w-12 sm:w-14 shrink-0 rounded-t-lg text-white flex items-center justify-center p-2 shadow-md hover:-translate-y-3 hover:shadow-xl transition-all duration-300 cursor-pointer overflow-hidden"
-              style={{
-                height: `${132 + (i % 3) * 18}px`,
-                background: `linear-gradient(180deg, ${b.color}, ${b.accent})`,
-              }}
-              title={`${b.title} — ${b.author}`}
-            >
-              <span className="absolute inset-y-0 left-1 w-1 bg-white/20 rounded-full pointer-events-none" />
-              <span className="absolute inset-x-0 top-2.5 h-0.5 bg-white/30 pointer-events-none" />
-              <span className="absolute inset-x-0 bottom-2.5 h-0.5 bg-white/30 pointer-events-none" />
-              <span
-                className="text-[11px] font-bold whitespace-nowrap drop-shadow-xs"
-                style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
-              >
-                {b.title.slice(0, 18)}
-              </span>
-            </div>
-          ))}
-        </div>
-      </CalmCard>
-
-      {/* Next up queue + Last 12 weeks reading heatmap */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <CalmCard>
-          <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white mb-1">
-            Next up
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-            Queued books waiting on your shelf.
-          </p>
-          <div className="space-y-3">
-            {calm.books
-              .filter((b) => b.status === 'want')
-              .slice(0, 4)
-              .map((b) => (
-                <div
-                  key={b.id}
-                  className="flex items-center gap-3 rounded-2xl p-2.5 bg-slate-50 dark:bg-slate-800/60"
-                >
-                  <span
-                    className="w-8 h-11 rounded-md shrink-0 shadow-xs"
-                    style={{ background: `linear-gradient(145deg, ${b.color}, ${b.accent})` }}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">{b.title}</div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                      {b.author} · {b.pages} pages
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onUpdateCalm((c) => ({
-                        ...c,
-                        books: c.books.map((bk) =>
-                          bk.id === b.id
-                            ? { ...bk, status: 'reading' }
-                            : bk.status === 'reading'
-                            ? { ...bk, status: 'want' }
-                            : bk
-                        ),
-                      }));
-                      toast(`Now reading "${b.title}"`);
-                    }}
-                    className="px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold hover:border-blue-400 cursor-pointer shrink-0"
-                  >
-                    Start
-                  </button>
-                </div>
-              ))}
-            {calm.books.filter((b) => b.status === 'want').length === 0 && (
-              <p className="text-xs text-slate-400">Your queue is clear — add another book soon.</p>
-            )}
-          </div>
-        </CalmCard>
-
-        <CalmCard>
-          <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white mb-1">
-            Last 12 weeks
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-            One square a day, darker means more pages read.
-          </p>
-          <div className="grid grid-cols-12 gap-1.5">
-            {heatCells.map((lvl, i) => (
-              <div
-                key={i}
-                className="aspect-square rounded-md transition-transform duration-150 hover:scale-125 hover:shadow-sm cursor-pointer"
-                style={{
-                  backgroundColor:
-                    lvl === 0
-                      ? 'rgba(148,163,184,0.16)'
-                      : lvl === 1
-                      ? '#bae6fd'
-                      : lvl === 2
-                      ? '#7dd3fc'
-                      : lvl === 3
-                      ? '#38bdf8'
-                      : '#2563eb',
-                }}
-              />
-            ))}
-          </div>
-        </CalmCard>
-      </div>
-
-      {/* Watchlist (Movies / Series / Courses) */}
+    </>}
+    {tab==='Watchlist' && (
       <CalmCard className="space-y-3">
         <div>
           <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
@@ -473,6 +516,6 @@ export function CalmLibraryView({ calm, onUpdateCalm, toast }: Props) {
           ))}
         </div>
       </CalmCard>
-    </div>
-  );
+    )}
+    </div></div>;
 }

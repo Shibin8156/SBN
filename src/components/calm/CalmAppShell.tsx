@@ -108,7 +108,7 @@ export function CalmAppShell({
   lifeCareContent,
   toast,
 }: Props) {
-  const [activeTab, setActiveTab] = useState<CalmTabKey>(() => location.hash === '#money' ? 'money' : 'today');
+  const [activeTab, setActiveTab] = useState<CalmTabKey>(() => location.hash === '#docs' ? 'docs' : location.hash === '#reading' ? 'reading' : location.hash === '#family' ? 'family' : location.hash === '#money' ? 'money' : 'today');
   const [healthMode, setHealthMode] = useState<'wellness' | 'lifecare'>('wellness');
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -358,7 +358,7 @@ export function CalmAppShell({
                 <CalmFamilyView calm={calm} onUpdateCalm={onUpdateCalm} toast={toast} />
               )}
               {activeTab === 'reading' && (
-                <CalmLibraryView calm={calm} onUpdateCalm={onUpdateCalm} toast={toast} />
+                <CalmLibraryView lifecare={lifecare} patch={onPatchLifeCare} calm={calm} onUpdateCalm={onUpdateCalm} toast={toast} />
               )}
               {activeTab === 'journal' && (
                 <CalmJournalView calm={calm} onUpdateCalm={onUpdateCalm} toast={toast} />
