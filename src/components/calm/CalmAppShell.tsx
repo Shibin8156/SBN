@@ -108,7 +108,7 @@ export function CalmAppShell({
   lifeCareContent,
   toast,
 }: Props) {
-  const [activeTab, setActiveTab] = useState<CalmTabKey>('today');
+  const [activeTab, setActiveTab] = useState<CalmTabKey>(() => location.hash === '#money' ? 'money' : 'today');
   const [healthMode, setHealthMode] = useState<'wellness' | 'lifecare'>('wellness');
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);

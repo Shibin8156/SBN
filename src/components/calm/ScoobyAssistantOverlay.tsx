@@ -91,6 +91,7 @@ export function ScoobyAssistantOverlay({
   ];
   const [wakeWordMode, setWakeWordMode] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [mobileDevice] = useState(() => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
   const [orbMode, setOrbMode] = useState<ScoobyOrbMode>('idle');
   const [listening, setListening] = useState(false);
   const [interimText, setInterimText] = useState('');
@@ -407,7 +408,9 @@ export function ScoobyAssistantOverlay({
 
     try {
       const rec = new Ctor();
-      rec.lang = langPrefRef.current === 'ml' ? 'ml-IN' : 'en-IN';
+      // Android Chrome frequently exposes the microphone but cannot start its Malayalam
+      // recognition service. Manglish is understood reliably through the Indian English model.
+      rec.lang = langPrefRef.current === 'ml' && !mobileDevice ? 'ml-IN' : 'en-IN';
       rec.continuous = false;
       rec.interimResults = true;
       rec.maxAlternatives = 1;
@@ -443,8 +446,25 @@ export function ScoobyAssistantOverlay({
           setOrbMode('idle');
           return;
         }
-        if (event.error === 'no-speech' && handsFreeRef.current && openRef.current && !speakingRef.current) {
-          // Quietly keep listening when no speech happened in hands-free mode
+        if (event.error === 'no-speech') {
+          setListening(false);
+          setStatusNote(mobileDevice ? 'I did not catch that. Tap Talk to SCOOBY and speak after the blue pulse appears.' : 'I did not catch that. Tap the orb and try again.');
+          if (handsFreeRef.current && openRef.current && !speakingRef.current) {
+            window.setTimeout(() => startListeningRef.current(), 500);
+          }
+          return;
+        }
+        if (event.error === 'language-not-supported') {
+          setStatusNote('Malayalam voice input is unavailable in this browser. Speak Malayalam in English letters, or choose English.');
+          setLangPref('auto');
+          setOrbMode('idle');
+          setListening(false);
+          return;
+        }
+        if (event.error === 'network') {
+          setStatusNote('Voice service could not connect. Check your internet and tap Talk to SCOOBY again.');
+          setListening(false);
+          setOrbMode('idle');
           return;
         }
         if (event.error !== 'aborted') {
@@ -467,7 +487,14 @@ export function ScoobyAssistantOverlay({
       };
 
       recRef.current = rec;
-      rec.start();
+      try {
+        rec.start();
+      } catch {
+        setListening(false);
+        setOrbMode('idle');
+        setStatusNote('The phone microphone is busy. Close another voice app, then tap Talk to SCOOBY again.');
+        return;
+      }
       void startMicLevelMeter().then((meter) => {
         if (meter && openRef.current && recRef.current === rec) {
           meterRef.current = meter;

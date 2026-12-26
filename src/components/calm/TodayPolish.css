@@ -139,6 +139,19 @@
   .today-buttons button[aria-label]:not(:last-child) {min-width:34px}
 }
 .today-land[data-moonlit=true] {background:#13174e!important}
+.money-command-center {container-type:inline-size}
+.money-hero {background:radial-gradient(circle at 82% 18%,#60e9ff55,transparent 27%),radial-gradient(circle at 45% 115%,#8158ff66,transparent 46%),linear-gradient(125deg,#081b4f,#164ab0 54%,#177bba);box-shadow:0 22px 42px -24px #123e9e99;isolation:isolate}
+.money-orbit {position:absolute;border:1px solid #a9f5ff44;border-radius:50%;pointer-events:none;animation:money-drift 8s ease-in-out infinite alternate}
+.money-orbit-one {width:330px;height:330px;right:-70px;top:-180px}.money-orbit-two {width:500px;height:260px;right:-130px;bottom:-120px;transform:rotate(-20deg);animation-delay:-3s}
+.money-balance-card {padding:18px;border-radius:22px;background:#061b4c66;border:1px solid #b9edff33;backdrop-filter:blur(15px);box-shadow:inset 0 1px #fff3;animation:money-rise .5s var(--spring) both}
+.money-progress-fill {height:100%;border-radius:999px;background:linear-gradient(90deg,#76ffd4,#fff19a);box-shadow:0 0 14px #86ffe7aa;transition:width .6s var(--spring)}
+.money-hero-button {display:inline-flex;align-items:center;gap:7px;padding:10px 15px;border-radius:14px;background:white;color:#153d9a;font-size:12px;font-weight:700;box-shadow:0 7px 18px #001b5640;transition:transform .25s,filter .25s}
+.money-hero-button-soft {background:#ffffff1c;color:white;border:1px solid #fff5;box-shadow:none}.money-hero-button:hover {transform:translateY(-2px);filter:brightness(1.08)}
+.money-stat {position:relative;overflow:hidden;padding:15px;border-radius:20px;background:var(--calm-card);border:1px solid #dce6f5;box-shadow:0 7px 19px #19356d0a;animation:money-rise .45s var(--spring) both;transition:transform .25s,box-shadow .25s}.dark .money-stat{border-color:#263959}
+.money-stat:hover {transform:translateY(-3px);box-shadow:0 14px 25px #19356d16}.money-stat-icon {display:grid;place-items:center;width:32px;height:32px;border-radius:11px;background:#e9f2ff;color:#2864cc}.money-stat-violet .money-stat-icon{background:#f0ebff;color:#7352d9}.money-stat-emerald .money-stat-icon{background:#e5f9ef;color:#15956a}.money-stat-amber .money-stat-icon{background:#fff4df;color:#cc7b12}
+@keyframes money-rise {from{opacity:0;transform:translateY(10px)}}
+@keyframes money-drift {to{translate:15px 9px;rotate:4deg}}
+@media(max-width:540px){.money-hero{padding:18px}.money-hero h1{font-size:30px}.money-balance-card{margin-top:3px}.money-stat{padding:12px}.money-stat .text-xl{font-size:17px}}
 .meadow {
   pointer-events:none;
   position:absolute;
