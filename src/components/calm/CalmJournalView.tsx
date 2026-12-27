@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { BookMarked, Feather, Plus, Sprout } from 'lucide-react';
+import "./Journal.css";
+import { Heart, Activity, Shuffle, Sparkles, Search, BookMarked, Feather, Plus, Sprout } from 'lucide-react';
 import type { CalmLifeState, MoodLevel } from '../../lib/calmLifeTypes';
-import { CalmCard, CalmSectionHeader } from './CalmPrimitives';
+import { CalmCard } from './CalmPrimitives';
 
 interface Props {
   calm: CalmLifeState;
@@ -20,6 +21,8 @@ const PIXEL_COLORS: Record<number, string> = {
 };
 
 export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
+  const [page,setPage]=useState(0);
+  const [query,setQuery]=useState('');
   const [selectedTag, setSelectedTag] = useState<string>('All');
   const [writingOpen, setWritingOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
@@ -28,7 +31,7 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
 
   const allTags = Array.from(new Set(calm.journalEntries.flatMap((e) => e.tags)));
   const filteredEntries = calm.journalEntries.filter(
-    (e) => selectedTag === 'All' || e.tags.includes(selectedTag)
+    (e) => (selectedTag === 'All' || e.tags.includes(selectedTag)) && [e.title,e.body,e.date,...e.tags].join(' ').toLowerCase().includes(query.trim().toLowerCase())
   );
   const avgMood = (
     calm.moodLast30.reduce((s, n) => s + n, 0) / Math.max(1, calm.moodLast30.length)
@@ -44,7 +47,7 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
         {
           id: `je-${Date.now()}`,
           title: newTitle.trim() || 'Daily reflection',
-          date: new Date().toISOString().slice(0, 10),
+          date: new Date().toLocaleDateString('sv-SE'),
           mood: newMood,
           body: newBody.trim() || 'Quiet check-in.',
           tags: ['#daily'],
@@ -52,7 +55,7 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
         ...c.journalEntries,
       ],
     }));
-    setNewTitle('');
+    setPage(1); setQuery(''); setSelectedTag('All'); setNewTitle('');
     setNewBody('');
     setWritingOpen(false);
     toast('Journal entry saved');
@@ -74,23 +77,39 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
     toast('Seed planted in your focus garden!');
   };
 
+  const prompts = ['What felt lighter today?', 'Who made you smile today?', 'What would you like to remember?', 'What gave you peace today?', 'What did you learn about yourself?'];
+  const [prompt,setPrompt]=useState(new Date().getDay()%prompts.length);
+  function write(question=false){
+    if(question && !newTitle.trim())setNewTitle(prompts[prompt]);
+    setWritingOpen(true);
+    requestAnimationFrame(()=>document.querySelector<HTMLTextAreaElement>('.moon form textarea')?.focus());
+  }
   return (
-    <div className="space-y-5 pb-10">
-      <CalmSectionHeader
-        title="Notes to future you"
-        subtitle="A page a day, three good things, a line for how you feel, the year of moods, and the focus garden."
-        right={
-          <button
-            type="button"
-            onClick={() => setWritingOpen((v) => !v)}
-            className="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Feather className="w-3.5 h-3.5" />
-            Write entry
-          </button>
-        }
-      />
-
+    <div className="moon space-y-4 pb-10">
+      <div className="moon-hero">
+        <svg viewBox="0 0 440 240" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="jsky" x2="0" y2="1"><stop stopColor="#141942"/><stop offset=".44" stopColor="#7861bc"/><stop offset=".63" stopColor="#ffabac"/><stop offset=".64" stopColor="#9865ae"/><stop offset="1" stopColor="#182454"/></linearGradient>
+            <path id="jtree" d="M0 0l-6 17h3l-6 12h4l-7 14h24L5 29h4L3 17h3Z"/>
+          </defs>
+          <rect width="440" height="240" fill="url(#jsky)"/>
+          {Array.from({length:38},(_,i)=><circle key={i} cx={i*79%440} cy={5+i*43%102} r={i%4===0?1.5:.8} fill="white" className="j-star" style={{animationDelay:-i*.33+'s'}}/>)}
+          <circle cx="336" cy="83" r="67" fill="#ffdfa512"/><circle cx="336" cy="83" r="48" fill="#ffecc32d"/><circle cx="336" cy="83" r="34" fill="#fff0ca"/>
+          <path fill="#5d488c" d="M0 153V68L170 135 236 96 314 146 402 102 440 119V153Z"/>
+          <path fill="#302c65" d="M0 155V96Q198 82 306 155M355 155L440 111V155"/>
+          <g fill="#191c46">{Array.from({length:13},(_,i)=><use key={i} href="#jtree" transform={`translate(${360+i*7} 156) scale(.65 ${.28+i*.075+(i%3)*.2}) translate(0 -43)`}/>)}</g>
+          <g stroke="#ffdeaf" strokeLinecap="round">{Array.from({length:13},(_,i)=><path key={i} d={`M${314+i*13%26} ${157+i*5}h${34-i*2}`} opacity={.85-i*.05} strokeWidth="2" className="j-glint" style={{animationDelay:-i*.45+'s'}}/>)}</g>
+          <g className="j-boat"><path d="M269 182H315L307 189H278Z" fill="#171737"/><path d="M290 178H270L290 145Z" fill="#ffbd93"/><path d="M293 138V178H312Z" fill="#fff0db"/></g>
+          <path d="M0 166Q140 155 270 240H0M440 183L328 240H440" fill="#151939"/>
+        </svg>
+        <div><small>{new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})}</small>
+        <h2>My journal</h2><p>{calm.journalEntries.length} entries · {calm.gardenFlowers.length} blooms</p>
+        <button onClick={()=>writingOpen?setWritingOpen(false):write()}><Feather/>{writingOpen?'Close draft':'Write entry'}</button></div>
+      </div>
+      <nav aria-label="Journal sections">{['Gratitude','Entries','Mood','Garden'].map((label,i)=>{
+        const Icon=[Heart,BookMarked,Activity,Sprout][i];
+        return <button key={label} aria-pressed={page===i} onClick={()=>{setPage(i);setWritingOpen(false)}}><span><Icon/></span>{label}</button>
+      })}</nav>
       <AnimatePresence>
       {writingOpen && (
         <motion.div
@@ -127,7 +146,7 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
                       newMood === lvl ? 'border-slate-900 dark:border-white scale-110' : 'border-transparent opacity-60'
                     }`}
                     style={{ backgroundColor: PIXEL_COLORS[lvl] }}
-                    title={`Mood ${lvl}/5`}
+                    aria-pressed={newMood===lvl} title={`Mood ${lvl}/5`}
                   />
                 ))}
               </div>
@@ -135,7 +154,7 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
                 type="submit"
                 className="px-4 py-2 rounded-full bg-slate-900 dark:bg-blue-600 text-white text-xs font-semibold cursor-pointer"
               >
-                Save note
+                Save entry
               </button>
             </div>
           </form>
@@ -144,7 +163,13 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
       )}
       </AnimatePresence>
 
-      {/* Three good things */}
+      <section key={page} className="j-panel space-y-4">
+      {page===0 && <>
+      <div className="j-prompt">
+        <div><small><Sparkles/>Reflection prompt</small><h3 key={prompt}>{prompts[prompt]}</h3></div>
+        <button aria-label="Next prompt" onClick={()=>setPrompt((prompt+1)%prompts.length)}><Shuffle/></button>
+        <button onClick={()=>write(true)}><Feather/>Write about this</button>
+      </div>
       <CalmCard>
         <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2 mb-1">
           <BookMarked className="w-5 h-5 text-pink-500" />
@@ -189,7 +214,8 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
         </div>
       </CalmCard>
 
-      {/* Mood, last 30 days */}
+      </>}
+      {page===2 && (
       <CalmCard>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
@@ -241,7 +267,8 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
         </svg>
       </CalmCard>
 
-      {/* Entries */}
+      )}
+      {page===1 && (
       <CalmCard>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">
@@ -264,6 +291,8 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
             ))}
           </div>
         </div>
+        <label className="j-search"><Search/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a title, phrase or date"/></label>
+        {!filteredEntries.length && <p>No entries to show.</p>}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {filteredEntries.map((entry) => (
             <div
@@ -274,7 +303,7 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
                 <span className="font-bold text-sm text-slate-900 dark:text-white truncate">{entry.title}</span>
                 <span className="text-[11px] text-slate-400 tabular-nums shrink-0">{entry.date}</span>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">{entry.body}</p>
+              <p className="text-sm whitespace-pre-wrap text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">{entry.body}</p>
               <div className="mt-2.5 flex items-center gap-2 text-[10px] font-semibold text-slate-400">
                 <span
                   className="w-2.5 h-2.5 rounded-full"
@@ -287,16 +316,17 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
         </div>
       </CalmCard>
 
-      {/* 2026 in pixels */}
+      )}
+      {page===2 && (
       <CalmCard>
         <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white mb-1">
-          2026 in pixels
+          Mood calendar
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
           One square a day, coloured by mood.
         </p>
         <div className="grid grid-cols-16 sm:grid-cols-24 md:grid-cols-28 gap-1">
-          {calm.pixelYearMoods.slice(0, 224).map((lvl, i) => (
+          {calm.pixelYearMoods.map((lvl, i) => (
             <div
               key={i}
               className="aspect-square rounded-[4px] transition-transform duration-150 hover:scale-150 hover:z-10 cursor-pointer"
@@ -320,7 +350,8 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
         </div>
       </CalmCard>
 
-      {/* Focus garden */}
+      )}
+      {page===3 && (
       <CalmCard>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
@@ -379,7 +410,7 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
                 {d}
               </text>
             ))}
-            {calm.gardenFlowers.slice(0, 14).map((f, i) => {
+            {calm.gardenFlowers.slice(-14).map((f, i) => {
               const x = 44 + i * 48;
               const y = 126 - f.height;
               return (
@@ -408,7 +439,8 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
             })}
           </svg>
         </div>
-      </CalmCard>
+      </CalmCard>)}
+      </section>
     </div>
   );
 }
