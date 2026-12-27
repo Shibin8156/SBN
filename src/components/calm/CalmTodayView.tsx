@@ -30,7 +30,7 @@ import type { CalmDayBlock, CalmLifeState, CalmTabKey, DashboardSectionKey, Mood
 import { computeDashboardCompletion } from '../../lib/calmTools';
 import { AnimatedNumber, CalmCard, ConfettiBurst, ProgressRing, formatHourLabel } from './CalmPrimitives';
 
-const DASHBOARD_TOGGLES: Array<{ key: DashboardSectionKey; label: string }> = [
+export const DASHBOARD_TOGGLES: Array<{ key: DashboardSectionKey; label: string }> = [
   { key: 'schedule', label: "Today's schedule" },
   { key: 'tasks', label: 'Pending tasks' },
   { key: 'healthReminders', label: 'Health reminders' },
@@ -52,7 +52,7 @@ interface Props {
   onUpdateCalm: (updater: (prev: CalmLifeState) => CalmLifeState) => void;
   onNavigateTab: (tab: CalmTabKey, subHealth?: 'wellness' | 'lifecare') => void;
   onAddWaterGlass: () => void;
-  onOpen3DWorld?: () => void;
+
   toast: (msg: string) => void;
 }
 
@@ -69,46 +69,50 @@ export function CalmTodayView({
   onUpdateCalm,
   onNavigateTab,
   onAddWaterGlass,
-  onOpen3DWorld,
+
   toast,
 }: Props) {
-  const [activeBlockId, setActiveBlockId] = useState<string>(calm.dayBlocks[0]?.id ?? '');
+
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [focusMode, setFocusMode] = useState<25 | 50>(25);
   const [focusSeconds, setFocusSeconds] = useState(25 * 60);
   const [focusRunning, setFocusRunning] = useState(false);
   const [doneAttention, setDoneAttention] = useState<Record<string, boolean>>({});
-  const [chasingDay, setChasingDay] = useState(false);
-  const [moonlit, setMoonlit] = useState(false);
-  const [still, setStill] = useState(false);
-  const [ambientOn, setAmbientOn] = useState(false);
+  const [clock,setClock]=useState(()=>new Date());
+  const [expanded,setExpanded]=useState(false);
+  useEffect(()=>{
+    const tick=()=>setClock(new Date());
+    const timer=window.setInterval(tick,15000);
+    document.addEventListener('visibilitychange',tick);
+    return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick)};
+  },[]);
+  const enabled=(key:string)=>Reflect.get(calm.dashboardSections||{},key)!==false;
+  const moonlit=enabled('autoSky') ? clock.getHours()<6 || clock.getHours()>=18 : !enabled('daySky');
+  const [paused,setPaused]=useState(false);
+  const still=paused||!enabled('motion');
+
   const [topBurst, setTopBurst] = useState(0);
   const [waterBurst, setWaterBurst] = useState(0);
-  const [showCustomize, setShowCustomize] = useState(false);
 
   const sectionOn = (key: DashboardSectionKey) => calm.dashboardSections?.[key] !== false;
-  const toggleSection = (key: DashboardSectionKey) => {
-    onUpdateCalm((c) => ({
-      ...c,
-      dashboardSections: {
-        ...(c.dashboardSections || {} as Record<DashboardSectionKey, boolean>),
-        [key]: c.dashboardSections?.[key] === false,
-      },
-    }));
-  };
-  const completion = useMemo(() => computeDashboardCompletion(calm), [calm]);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const dayLabel = useMemo(() => {
-    const d = new Date();
-    return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase();
-  }, []);
-  const greeting = useMemo(() => {
-    const h = new Date().getHours();
-    if (h < 12) return 'Good morning';
-    if (h < 18) return 'Good afternoon';
-    return 'Good evening';
-  }, []);
+  const completion=computeDashboardCompletion(calm);
+  const todayIso=clock.toLocaleDateString('sv-SE');
+  const dayLabel=clock.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+  const greeting=clock.getHours()<12?'Good morning':clock.getHours()<18?'Good afternoon':'Good evening';
+  const hm=clock.toTimeString().slice(0,5);
+  const trip=calm.trips.filter(t=>t.date>=todayIso).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  const agenda=[
+    ...calm.events.filter(e=>e.date===todayIso && !e.done).map(e=>({title:e.title,time:e.time||'',source:'Calendar',id:e.id})),
+    ...(calm.routineItems||[]).filter(r=>['pending','postponed'].includes(r.status)).map(r=>({title:r.title,time:r.time,source:'Routine',id:r.id}))
+  ].sort((a,b)=>(a.time||'z').localeCompare(b.time||'z'));
+  const next=agenda.find(a=>a.time>=hm) || agenda.find(a=>!a.time) || agenda.at(-1);
+  const minutes=(t:string)=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
+  const elapsed=minutes(hm);
+  const wait=next?.time?minutes(next.time)-elapsed:0;
+  const countdown=wait>0?[Math.floor(wait/60)?Math.floor(wait/60)+'h':'',wait%60?wait%60+'m':''].filter(Boolean).join(' ')+' left':'';
+  const angle=(m:number)=>135+m/1440*270;
+  const label=(time:string)=>!time?'Any time':time<hm?'Earlier':time===hm?'Now':'Up next';
 
   // Timer tick
   useEffect(() => {
@@ -144,9 +148,6 @@ export function CalmTodayView({
     return () => window.clearInterval(id);
   }, [focusRunning, focusMode, onUpdateCalm, toast]);
 
-  const selectedBlock: CalmDayBlock | undefined =
-    calm.dayBlocks.find((b) => b.id === activeBlockId) || calm.dayBlocks[0];
-
   const topThree = calm.tasks.filter((t) => t.topThree);
   const laterToday = calm.tasks.filter((t) => !t.topThree);
   const doneCount = calm.tasks.filter((t) => t.done).length;
@@ -159,14 +160,6 @@ export function CalmTodayView({
 
   const currentBook = calm.books.find((b) => b.status === 'reading') || calm.books[0];
   const bookPct = currentBook ? Math.round((currentBook.currentPage / Math.max(1, currentBook.pages)) * 100) : 0;
-
-  const hoursPlanned = calm.dayBlocks.reduce((s, b) => s + b.durationHours, 0);
-  const freeHours = Math.max(0, 16 - hoursPlanned);
-  const nowHour = 17.5;
-  const doneHours = calm.dayBlocks
-    .filter((b) => b.startHour + b.durationHours <= nowHour || b.done)
-    .reduce((s, b) => s + b.durationHours, 0);
-  const blocksLeft = Math.max(0, calm.dayBlocks.length - calm.dayBlocks.filter((b) => b.done).length);
 
   const addTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -226,10 +219,6 @@ export function CalmTodayView({
   const focusMm = String(Math.floor(focusSeconds / 60)).padStart(2, '0');
   const focusSs = String(focusSeconds % 60).padStart(2, '0');
 
-  // Interactive Day Dial geometry
-  const dialR = 78;
-  const dialCirc = 2 * Math.PI * dialR;
-
   const attentionItems = [
     { id: 'att1', label: 'Water Minty', meta: '1 day late', action: 'Watered', color: '#10b981' },
     { id: 'att2', label: 'Water Fernanda', meta: '1 day late', action: 'Watered', color: '#10b981' },
@@ -238,14 +227,11 @@ export function CalmTodayView({
     { id: 'att5', label: 'Call Leo', meta: '7 days since you spoke', action: 'Called', color: '#ec4899' },
   ];
 
-  const daysShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const timelineStart = 15;
-  const timelineEnd = 22;
-  const timelineSpan = timelineEnd - timelineStart;
+  const daysShort = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 
   return (
     <div className="today-polish space-y-5 pb-10">
-      {/* ===== 1. Scenic Hero Landscape + Interactive Day Dial ===== */}
+      {/* ===== 1. Scenic home and agenda ===== */}
       <div className="today-sky relative overflow-hidden rounded-[28px] border border-sky-200/70 dark:border-slate-700/70 shadow-[0_18px_50px_-24px_rgba(37,99,235,0.28)]">
         <div
           data-moonlit={moonlit} data-still={still} className="today-land px-5 relative sm:px-8 pt-6 pb-8 sm:pb-10"
@@ -261,7 +247,7 @@ export function CalmTodayView({
               <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-wider text-white/90 uppercase">
                 <span className="w-2 h-2 rounded-full bg-emerald-300" />
                 <span>LIVE · {dayLabel}</span>
-                <button type="button" className="sky-playback" onClick={() => setStill(v => !v)}
+                <button type="button" className="sky-playback" onClick={() => setPaused(v => !v)}
                   title={still ? 'Resume scenery' : 'Pause scenery'} aria-label={still ? 'Resume scenery' : 'Pause scenery'}>
                   {still ? <Play size={13} /> : <Pause size={13} />}
                 </button>
@@ -269,14 +255,14 @@ export function CalmTodayView({
               <h1 className="font-serif-editorial text-4xl sm:text-[52px] leading-[1.03] font-medium mt-2 tracking-tight drop-shadow-sm">
                 {greeting}, {calm.profileName}.
               </h1>
-              <p className="mt-2 text-sm sm:text-[15px] text-white/95 font-medium">
+{enabled('headline') && (              <p className="mt-2 text-sm sm:text-[15px] text-white/95 font-medium">
                 {topLeft > 0
                   ? `${topLeft} of your top three to go. You've got this.`
                   : 'All top three finished today. Nice calm momentum.'}
-              </p>
+              </p>)}
 
               {/* 3 frosted status chips with slim inner progress lines */}
-              <div className="today-scores mt-4 flex flex-wrap gap-2.5">
+{enabled('scores') && (              <div className="today-scores mt-4 flex flex-wrap gap-2.5">
                 <div className="rounded-2xl bg-white/22 backdrop-blur-md border border-white/30 px-3.5 py-2 min-w-[96px]">
                   <div className="text-[10px] font-semibold uppercase tracking-wide text-white/80"><ListChecks /> Left</div>
                   <div className="font-mono-num text-lg font-bold text-white leading-tight">
@@ -313,162 +299,45 @@ export function CalmTodayView({
                     />
                   </div>
                 </div>
-              </div>
+              </div>)}
 
-              {/* Chase the day + 3 crisp round icon toggles (exactly like video!) */}
-              <div className="today-buttons mt-4 flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChasingDay((v) => !v);
-                    toast(chasingDay ? 'Day pace relaxed' : 'Chase the day mode active!');
-                  }}
-                  className="px-4 py-2 rounded-full bg-white text-slate-900 text-xs font-semibold shadow-sm hover:bg-sky-50 transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  {chasingDay ? 'Chasing the day ✓' : 'Chase the day'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMoonlit(on => !on)}
-                  className="w-8 h-8 rounded-full bg-white/25 hover:bg-white/35 border border-white/35 text-white flex items-center justify-center backdrop-blur-sm cursor-pointer"
-                  aria-label="Moonlit landscape" aria-pressed={moonlit}
-                  title={moonlit ? "Switch to daylight" : "Switch to moonlight"}
-                >
-                  {moonlit ? <Moon /> : <Sun />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAmbientOn((v) => !v);
-                    toast(ambientOn ? 'Ambient sound muted' : 'Gentle breeze sound ready');
-                  }}
-                  className={`w-8 h-8 rounded-full border border-white/35 text-white flex items-center justify-center backdrop-blur-sm cursor-pointer ${
-                    ambientOn ? 'bg-white/45' : 'bg-white/25 hover:bg-white/35'
-                  }`}
-                  aria-pressed={ambientOn} aria-label="Ambient sound"
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab('journal')}
-                  className="w-8 h-8 rounded-full bg-white/25 hover:bg-white/35 border border-white/35 text-white flex items-center justify-center backdrop-blur-sm cursor-pointer transition-transform hover:scale-105"
-                  aria-label="Focus garden"
-                >
-                  <Wind className="w-4 h-4" />
-                </button>
-                {onOpen3DWorld && (
-                  <button
-                    type="button"
-                    onClick={onOpen3DWorld}
-                    className="px-3 h-8 rounded-full bg-white/28 hover:bg-white/40 border border-white/40 text-white text-[11px] font-semibold flex items-center gap-1 backdrop-blur-sm cursor-pointer transition-transform hover:scale-105"
-                    aria-label="Open 3D World"
-                  >
-                    <Box size={15} /> 3D World
-                  </button>
-                )}
-                <button
-                  type="button"
-                  aria-expanded={showCustomize} onClick={() => setShowCustomize((v) => !v)}
-                  className="px-3 h-8 rounded-full bg-white/28 hover:bg-white/40 border border-white/40 text-white text-[11px] font-semibold flex items-center gap-1.5 backdrop-blur-sm cursor-pointer"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  Customize
-                </button>
-              </div>
             </div>
-
-            {/* Interactive Circular Day Dial */}
-            <div className="flex flex-col items-center lg:mr-6">
-              <div className="today-dial relative w-[206px] h-[206px] rounded-full bg-white/26 backdrop-blur-xl border border-white/45 shadow-xl flex items-center justify-center">
-                <span
-                  aria-hidden="true"
-                  className="animate-dial-breath pointer-events-none absolute -inset-3 rounded-full border border-white/40 bg-white/10"
-                />
-                <div className="dial-ticks" aria-hidden="true" />
-                <svg viewBox="0 0 200 200" className="absolute inset-0 w-full h-full -rotate-90">
-                  <circle cx="100" cy="100" r={dialR} fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="14" />
-                  {calm.dayBlocks.map((b) => {
-                    const startFrac = (b.startHour - 8) / 16;
-                    const lenFrac = Math.max(0.06, b.durationHours / 16);
-                    const offset = -dialCirc * Math.max(0, Math.min(0.95, startFrac));
-                    const isActive = selectedBlock?.id === b.id;
-                    return (
-                      <circle
-                        key={b.id}
-                        tabIndex={0} role="button" aria-label={b.title} aria-pressed={isActive}
-                        onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActiveBlockId(b.id); } }}
-                        cx="100"
-                        cy="100"
-                        r={dialR}
-                        fill="none"
-                        stroke={b.color}
-                        strokeWidth={isActive ? 17 : 13}
-                        strokeLinecap="round"
-                        strokeDasharray={`${dialCirc * lenFrac} ${dialCirc}`}
-                        strokeDashoffset={offset}
-                        className="cursor-pointer transition-all duration-200"
-                        opacity={isActive ? 1 : 0.78}
-                        onClick={() => setActiveBlockId(b.id)}
-                      />
-                    );
-                  })}
+            {sectionOn('schedule') && <div className="day-list">
+              <button aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+                <svg viewBox="0 0 280 280" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="daySpectrum" x1="0" y1="1" x2="1" y2="0">
+                      <stop stopColor="#74ffcc"/><stop offset=".55" stopColor="#45eaff"/><stop offset="1" stopColor="#c6acff"/>
+                    </linearGradient>
+                  </defs>
+                  <g fill="none" transform="rotate(135 140 140)">
+                    <circle cx="140" cy="140" r="129" stroke="#dbfaff90" strokeWidth="6" pathLength="128" strokeDasharray=".14 1.86" strokeDashoffset="0"/>
+                    <circle className="orbit-halo" cx="140" cy="140" r="136" stroke="url(#daySpectrum)" strokeDasharray="95 332"/>
+                    <circle cx="140" cy="140" r="115" stroke="#a0cbff45" strokeWidth="7" pathLength="100" strokeDasharray="75 100" strokeLinecap="round"/>
+                    <circle className="orbit-progress" cx="140" cy="140" r="115" stroke="url(#daySpectrum)" strokeWidth="7" pathLength="100" strokeDasharray={elapsed/1440*75+' 100'} strokeLinecap="round"/>
+                  </g>
+                  {[0,6,12,18,24].map(h=><g key={h} transform={'rotate('+angle(h*60)+' 140 140)'}>
+                    <text transform={'translate(238 140) rotate('+(-angle(h*60))+')'} textAnchor="middle" dy="4" fill="#cce6ff" fontSize="11">{String(h).padStart(2,'0')}</text>
+                  </g>)}
+                  {agenda.filter(a=>a.time).map(a=><circle key={a.source+a.id} transform={'rotate('+angle(minutes(a.time))+' 140 140)'} cx="255" cy="140" r="5" fill="#ffe396" stroke="#422c60" strokeWidth="2"/>)}
+                  <circle transform={'rotate('+angle(elapsed)+' 140 140)'} cx="255" cy="140" r="7" stroke="#26e4ff" strokeWidth="3" fill="white"/>
                 </svg>
-                <div key={selectedBlock?.id} className="dial-face pointer-events-none relative z-10 w-[132px] h-[132px] rounded-full bg-white/95 dark:bg-slate-900/95 shadow-inner flex flex-col items-center justify-center text-center px-3">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                    {selectedBlock ? 'NOW' : 'FREE'}
-                  </span>
-                  <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 mt-0.5 line-clamp-2 leading-snug">
-                    {selectedBlock?.title || 'Open window'}
-                  </span>
-                  <span className="font-mono-num text-2xl font-bold text-slate-900 dark:text-white mt-0.5">
-                    {selectedBlock ? `${Math.round(selectedBlock.durationHours * 60)}m` : 'Free'}
-                  </span>
-                </div>
-              </div>
-              <p className="mt-2 text-[11px] font-medium text-white/90 drop-shadow-sm">
-                Tap an arc on the dial to see that block
-              </p>
-            </div>
+                <small>{next?label(next.time):'Today'} {next?.time && ' · '+next.time}</small>
+                <strong>{next?.title||'All clear'}</strong>
+                <em>{countdown||(!next?'No pending plans':next.time?'Local time · '+hm:'Choose a time')}</em>
+                <span>{expanded?'Close ↑':'Schedule · '+agenda.length+' ↓'}</span>
+              </button>
+              {expanded && <div>
+                {agenda.map(item=><button key={item.source+item.id} onClick={()=>onNavigateTab(item.source==='Calendar'?'calendar':'plans')}>
+                  <small>{item.time||'Any time'} · {item.source}</small>{item.title} ↗
+                </button>)}
+                <button onClick={()=>onNavigateTab('calendar')}>Open Calendar →</button>
+                <button onClick={()=>onNavigateTab('plans')}>Open Plans →</button>
+              </div>}
+            </div>}
           </div>
         </div>
       </div>
-
-      {/* Customizable Dashboard Panel */}
-      {showCustomize && (
-        <CalmCard>
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Customize Dashboard Sections</h2>
-              <p className="text-xs text-slate-500">Toggle any of the 14 sections to keep your dashboard calm and focused.</p>
-            </div>
-            <button type="button" onClick={() => setShowCustomize(false)} className="text-xs font-semibold text-blue-600 cursor-pointer">
-              Done
-            </button>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-            {DASHBOARD_TOGGLES.map((item) => {
-              const on = sectionOn(item.key);
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => toggleSection(item.key)}
-                  className={`px-3 py-2 rounded-xl border text-left text-xs font-medium flex items-center justify-between gap-2 transition cursor-pointer ${
-                    on
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200'
-                      : 'bg-slate-50 border-slate-200 text-slate-400 dark:bg-slate-900 dark:border-slate-800'
-                  }`}
-                >
-                  <span className="truncate">{item.label}</span>
-                  <span className="text-[10px] font-bold">{on ? 'ON' : 'OFF'}</span>
-                </button>
-              );
-            })}
-          </div>
-        </CalmCard>
-      )}
 
       {/* Daily Completion % Overview Card */}
       {sectionOn('completionPct') && (
@@ -550,7 +419,7 @@ export function CalmTodayView({
         </div>
         )}
 
-        <button
+{enabled('steps') && (        <button
           type="button"
           onClick={() => onNavigateTab('health', 'wellness')}
           className="calm-card calm-stagger calm-card-interactive p-4 text-left flex flex-col justify-between bg-gradient-to-br from-emerald-50 to-white dark:from-emerald-950/30 dark:to-slate-900 hover:border-emerald-300/70 transition-colors cursor-pointer"
@@ -582,9 +451,9 @@ export function CalmTodayView({
               {Math.max(0, calm.stepsGoal - calm.stepsToday).toLocaleString()} to your {calm.stepsGoal.toLocaleString()} goal
             </p>
           </div>
-        </button>
+        </button>)}
 
-        <button
+{enabled('readingTile') && (        <button
           type="button"
           onClick={() => onNavigateTab('reading')}
           className="calm-card calm-stagger calm-card-interactive p-4 text-left flex flex-col justify-between bg-gradient-to-br from-violet-50 to-white dark:from-violet-950/30 dark:to-slate-900 hover:border-violet-300/70 transition-colors cursor-pointer"
@@ -616,7 +485,7 @@ export function CalmTodayView({
               {currentBook?.title || 'The Lantern Keeper'}
             </p>
           </div>
-        </button>
+        </button>)}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -650,7 +519,7 @@ export function CalmTodayView({
         </button>
         )}
 
-        <button
+{enabled('tripTile') && (        <button
           type="button"
           onClick={() => onNavigateTab('plans')}
           className="calm-card p-4 text-left bg-gradient-to-br from-rose-50 to-white dark:from-rose-950/25 dark:to-slate-900 hover:border-rose-300/70 transition-colors cursor-pointer"
@@ -662,18 +531,10 @@ export function CalmTodayView({
             Coming up
           </div>
           <div className="mt-2.5 flex items-baseline gap-1.5">
-            <span className="font-mono-num text-2xl font-bold text-slate-900 dark:text-white">22d</span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              to {calm.trips[0]?.location || 'Goa'}
-            </span>
+            <span>{trip?trip.location+' · '+trip.date:'No upcoming trips'}</span>
           </div>
-          <div className="mt-2 h-1.5 rounded-full bg-rose-100 dark:bg-rose-950 overflow-hidden">
-            <div className="h-full rounded-full bg-gradient-to-r from-rose-400 to-pink-500 w-[68%]" />
-          </div>
-          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-            Trip to {calm.trips[0]?.location || 'Goa'}
-          </p>
-        </button>
+
+        </button>)}
       </div>
 
       {/* ===== 2b. Compact Personal Care, Events, Learning, Notes & Emergency Strip ===== */}
@@ -821,129 +682,6 @@ export function CalmTodayView({
         </div>
       )}
 
-      {/* ===== 3. Your Day Timeline Card ===== */}
-      {sectionOn('schedule') && (
-      <CalmCard>
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <div>
-            <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">
-              Your day
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {calm.dayBlocks.length} blocks · {hoursPlanned.toFixed(1)}h planned · Now: {selectedBlock?.title}
-            </p>
-          </div>
-          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            Tap any block to inspect
-          </span>
-        </div>
-
-        <div className="overflow-x-auto no-scrollbar pb-2">
-          <div className="min-w-[600px]">
-            <div className="flex justify-between text-[11px] font-mono-num text-slate-400 mb-2 px-1">
-              {[15, 16, 17, 18, 19, 20, 21, 22].map((hr) => (
-                <span key={hr}>{String(hr).padStart(2, '0')}:00</span>
-              ))}
-            </div>
-            <div className="relative h-32 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 overflow-hidden p-2">
-              {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-                <div
-                  key={i}
-                  className="absolute top-0 bottom-0 w-px bg-slate-200/70 dark:bg-slate-700/50"
-                  style={{ left: `${(i / timelineSpan) * 100}%` }}
-                />
-              ))}
-
-              {/* Live NOW vertical line */}
-              <div
-                className="absolute top-0 bottom-0 w-0.5 bg-rose-500 z-20"
-                style={{ left: `${((nowHour - timelineStart) / timelineSpan) * 100}%` }}
-              >
-                <span className="animate-now-pulse absolute -top-0.5 -left-[5px] w-3 h-3 rounded-full bg-rose-500" />
-                <span className="absolute top-3 -left-4 px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-bold shadow-sm">
-                  NOW
-                </span>
-              </div>
-
-              {calm.dayBlocks.map((b, idx) => {
-                const leftPct = Math.max(0, ((b.startHour - timelineStart) / timelineSpan) * 100);
-                const widthPct = Math.max(12, (b.durationHours / timelineSpan) * 100);
-                const topPx = idx % 2 === 0 ? 18 : 66;
-                const isSel = selectedBlock?.id === b.id;
-                return (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => setActiveBlockId(b.id)}
-                    className={`absolute rounded-2xl px-3 py-2 text-left text-white shadow-md transition-all cursor-pointer ${
-                      isSel ? 'ring-2 ring-offset-2 ring-blue-500 scale-[1.02] z-10' : 'opacity-92 hover:opacity-100'
-                    }`}
-                    style={{
-                      left: `${leftPct}%`,
-                      width: `${widthPct}%`,
-                      top: `${topPx}px`,
-                      background: `linear-gradient(135deg, ${b.color}, ${b.colorEnd})`,
-                    }}
-                  >
-                    <div className="text-xs font-semibold truncate">{b.title}</div>
-                    <div className="text-[10px] opacity-90 tabular-nums truncate">
-                      {formatHourLabel(b.startHour)} · {Math.round(b.durationHours * 60)}m
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Busy hours strip */}
-        <div className="mt-4">
-          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-            <span className="font-semibold uppercase tracking-wide">Busy hours</span>
-            <span>Hover a bar</span>
-          </div>
-          <div className="grid grid-cols-12 gap-1.5">
-            {['#bae6fd', '#38bdf8', '#60a5fa', '#818cf8', '#f59e0b', '#fbbf24', '#ec4899', '#34d399', '#60a5fa', '#94a3b8', '#cbd5e1', '#e2e8f0'].map((c, i) => (
-              <div
-                key={i}
-                className="h-7 rounded-lg transition-transform hover:scale-105"
-                style={{ backgroundColor: c, opacity: i < 9 ? 0.9 : 0.45 }}
-                title={`${8 + i}:00`}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Pure video 4 KPI boxes */}
-        <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="rounded-2xl bg-sky-50 dark:bg-sky-950/30 p-3">
-            <div className="text-[11px] font-medium text-sky-700 dark:text-sky-300">Planned</div>
-            <div className="font-mono-num text-lg font-bold text-slate-900 dark:text-white mt-0.5">
-              {Math.floor(hoursPlanned)}h {Math.round((hoursPlanned % 1) * 60)}m
-            </div>
-          </div>
-          <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 p-3">
-            <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Free time</div>
-            <div className="font-mono-num text-lg font-bold text-slate-900 dark:text-white mt-0.5">
-              {Math.floor(freeHours)}h {Math.round((freeHours % 1) * 60)}m
-            </div>
-          </div>
-          <div className="rounded-2xl bg-violet-50 dark:bg-violet-950/30 p-3">
-            <div className="text-[11px] font-medium text-violet-700 dark:text-violet-300">Done so far</div>
-            <div className="font-mono-num text-lg font-bold text-slate-900 dark:text-white mt-0.5">
-              {Math.floor(doneHours)}h {Math.round((doneHours % 1) * 60)}m
-            </div>
-          </div>
-          <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/30 p-3">
-            <div className="text-[11px] font-medium text-rose-700 dark:text-rose-300">Left today</div>
-            <div className="font-mono-num text-lg font-bold text-slate-900 dark:text-white mt-0.5">
-              {blocksLeft} blocks
-            </div>
-          </div>
-        </div>
-      </CalmCard>
-      )}
-
       {/* ===== 4. Today's List + Focus Timer ===== */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {sectionOn('tasks') && (
@@ -1049,7 +787,7 @@ export function CalmTodayView({
         </CalmCard>
         )}
 
-        <CalmCard className="flex flex-col justify-between">
+{enabled('timer') && (        <CalmCard className="flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -1156,12 +894,12 @@ export function CalmTodayView({
               </button>
             </div>
           </div>
-        </CalmCard>
+        </CalmCard>)}
       </div>
 
       {/* ===== 5. Needs Attention & Habits ===== */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <CalmCard>
+{enabled('attention') && (        <CalmCard>
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
@@ -1208,9 +946,9 @@ export function CalmTodayView({
               );
             })}
           </div>
-        </CalmCard>
+        </CalmCard>)}
 
-        <CalmCard>
+{enabled('habits') && (        <CalmCard>
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">Habits</h2>
@@ -1273,12 +1011,12 @@ export function CalmTodayView({
               );
             })}
           </div>
-        </CalmCard>
+        </CalmCard>)}
       </div>
 
       {/* ===== 6. Mood & This Week Focus ===== */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <CalmCard>
+{enabled('mood') && (        <CalmCard>
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">
@@ -1345,9 +1083,9 @@ export function CalmTodayView({
               ))}
             </div>
           </div>
-        </CalmCard>
+        </CalmCard>)}
 
-        <CalmCard>
+{enabled('week') && (        <CalmCard>
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">
@@ -1383,7 +1121,7 @@ export function CalmTodayView({
               );
             })}
           </div>
-        </CalmCard>
+        </CalmCard>)}
       </div>
     </div>
   );

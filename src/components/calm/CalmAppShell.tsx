@@ -33,7 +33,8 @@ import type { User } from 'firebase/auth';
 import type { CalmLifeState, CalmTabKey } from '../../lib/calmLifeTypes';
 import type { LifeCareStore } from '../../lib/types';
 import type { EntryKind } from '../EntryForms';
-import { CalmTodayView } from './CalmTodayView';
+import './HomeSettings.css';
+import { DASHBOARD_TOGGLES, CalmTodayView } from './CalmTodayView';
 import { CalmCalendarView } from './CalmCalendarView';
 import { CalmPlansView } from './CalmPlansView';
 import { CalmHealthView } from './CalmHealthView';
@@ -171,6 +172,14 @@ export function CalmAppShell({
     toast('Task added to today');
   };
 
+  const enabled=(key:string)=>Reflect.get(calm.dashboardSections||{},key)!==false;
+  const visible=(item:{key:string})=>item.key==='today'||enabled('nav-'+item.key);
+  function switchRow(key:string,label:string){
+    return <button key={key} role="switch" aria-checked={enabled(key)} onClick={()=>{
+      if(key==='nav-'+activeTab)navigate('today');
+      onUpdateCalm(c=>({...c,dashboardSections:{...c.dashboardSections!,[key]:!enabled(key)}}));
+    }}>{label}<i/></button>
+  }
   const activeLabel = NAV_ITEMS.find((i) => i.key === activeTab)?.label || 'Today';
 
   return (
@@ -198,7 +207,7 @@ export function CalmAppShell({
           </button>
 
           <nav className="flex flex-col items-center gap-1 w-full px-2">
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.filter(visible).map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.key;
               return (
@@ -332,7 +341,7 @@ export function CalmAppShell({
                   onUpdateCalm={onUpdateCalm}
                   onNavigateTab={navigate}
                   onAddWaterGlass={onAddWaterGlass}
-                  onOpen3DWorld={() => setWorldOpen(true)}
+
                   toast={toast}
                 />
               )}
@@ -403,14 +412,14 @@ export function CalmAppShell({
           <Sparkles className="w-4 h-4" />
           Assistant
         </button>
-        <button
-          type="button"
-          onClick={() => setWorldOpen(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-600/25 text-xs font-semibold transition-transform hover:-translate-y-0.5 cursor-pointer"
-        >
-          <Compass className="w-4 h-4" />
-          3D World
-        </button>
+
+
+
+
+
+
+
+
         <button
           type="button"
           onClick={() => setNotesOpen(true)}
@@ -422,13 +431,13 @@ export function CalmAppShell({
       </div>
 
       {/* ===== Mobile Fixed Bottom Tab Bar (< md, 64px high) ===== */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 px-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-5 items-center">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 px-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 grid grid-flow-col auto-cols-fr items-center">
         {([
           { key: 'today', label: 'Today', icon: Home },
           { key: 'calendar', label: 'Calendar', icon: Calendar },
           { key: 'health', label: 'Health', icon: HeartPulse },
           { key: 'money', label: 'Money', icon: Wallet },
-        ] as const).map((item) => {
+        ] as const).filter(visible).map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.key;
           return (
@@ -496,7 +505,7 @@ export function CalmAppShell({
                 { key: 'calendar', label: 'Calendar', icon: Calendar },
                 { key: 'health', label: 'Health', icon: HeartPulse },
                 { key: 'money', label: 'Money', icon: Wallet },
-              ] as const).map((it) => {
+              ] as const).filter(visible).map((it) => {
                 const Icon = it.icon;
                 return <button key={it.key} type="button" onClick={() => navigate(it.key)} aria-current={activeTab === it.key ? 'page' : undefined} className="flex flex-col items-center gap-1 rounded-2xl bg-slate-50 dark:bg-slate-800 p-2.5 text-xs font-semibold text-slate-700 dark:text-slate-100"><Icon className="h-5 w-5 text-blue-600" />{it.label}</button>;
               })}
@@ -511,7 +520,7 @@ export function CalmAppShell({
                 { key: 'docs', label: 'Docs', icon: FileText, color: 'text-blue-600 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-300' },
                 { key: 'home', label: 'Home & Car', icon: Wrench, color: 'text-amber-600 bg-amber-50 dark:bg-amber-950/50 dark:text-amber-300' },
                 { key: 'notes', label: 'Notes', icon: BookMarked, color: 'text-teal-600 bg-teal-50 dark:bg-teal-950/50 dark:text-teal-300' },
-              ] as const).map((it) => {
+              ] as const).filter(visible).map((it) => {
                 const Icon = it.icon;
                 return (
                   <button
@@ -541,23 +550,23 @@ export function CalmAppShell({
                 <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Assistant</span>
               </button>
             </div>
-            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => navigate('health', 'lifecare')}
                 className="py-3 rounded-2xl bg-teal-600 text-white text-[11px] font-semibold"
               >
                 LifeCare
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMoreOpen(false);
-                  setWorldOpen(true);
-                }}
-                className="py-3 rounded-2xl bg-indigo-600 text-white text-[11px] font-semibold"
-              >
-                3D World
+
+
+
+
+
+
+
+
+
+
               </button>
               <button
                 type="button"
@@ -766,6 +775,21 @@ export function CalmAppShell({
               </button>
             </div>
 
+            <details className="prefs">
+              <summary>Customize · Home & navigation</summary>
+              <p>Hide shortcuts without deleting records. Today stays available.</p>
+              {switchRow('autoSky','Automatic sky · 6 am to 6 pm daylight')}
+              {!enabled('autoSky') && switchRow('daySky','Daylight instead of night')}
+              {switchRow('motion','Landscape animation')}
+              <details><summary>Home sections</summary>
+              {DASHBOARD_TOGGLES.map(t=>switchRow(t.key,t.label))}
+              {Object.entries({headline:'Priority summary',scores:'Status counters',steps:'Activity',readingTile:'Reading',tripTile:'Trips',timer:'Focus timer',attention:'Needs attention',habits:'Habits',mood:'Mood',week:'Weekly focus'}).map(([key,label])=>switchRow(key,label))}
+              </details>
+              <details><summary>Navigation shortcuts</summary>
+              {NAV_ITEMS.slice(1).map(t=>switchRow('nav-'+t.key,t.label))}
+              </details>
+              <button onClick={()=>onUpdateCalm(c=>({...c,dashboardSections:undefined}))}>Show all & restore automatic sky</button>
+            </details>
             <div className="space-y-3">
               <label className="block">
                 <span className="text-[11px] font-semibold text-slate-500">Display name</span>
