@@ -1067,7 +1067,7 @@ export function ScoobyAssistantOverlay({
                     placeholder={
                       langPref === 'ml'
                         ? 'സ്കൂബിയോട് എന്ത് വേണമെങ്കിലും ചോദിക്കൂ…'
-                        : 'Talk or type naturally — Scooby updates every section…'
+                        : 'Talk or type to Scooby…'
                     }
                     aria-label="Send a command to SCOOBY"
                     className="flex-1 min-h-[42px] px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-sky-500"

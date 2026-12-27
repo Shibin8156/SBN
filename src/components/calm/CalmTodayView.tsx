@@ -698,7 +698,7 @@ export function CalmTodayView({
             </span>
             Coming up
           </div>
-          <div className="mt-2.5 flex items-baseline gap-1.5">
+          <div className="mt-2.5 flex items-baseline gap-1.5 text-sm font-medium text-slate-900 dark:text-slate-100">
             <span>{trip?trip.location+' · '+trip.date:'No upcoming trips'}</span>
           </div>
 
