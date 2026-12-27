@@ -47,6 +47,7 @@ import { CalmHomeVehicleView } from './CalmHomeVehicleView';
 import { CalmNotesVaultView } from './CalmNotesVaultView';
 import { CalmAssistantDrawer } from './CalmAssistantDrawer';
 import { ScoobyAssistantOverlay } from './ScoobyAssistantOverlay';
+import { prepareScoobyVoice } from '../../lib/scoobySpeech';
 import { ScoobyMiniOrb } from './ScoobyOrb';
 
 interface Props {
@@ -117,6 +118,11 @@ export function CalmAppShell({
   const [worldOpen, setWorldOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [scoobyOpen, setScoobyOpen] = useState(false);
+  const openScooby = () => {
+    // Unlock speech on the opening tap, before the phone needs the mic.
+    prepareScoobyVoice();
+    setScoobyOpen(true);
+  };
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 260, damping: 32, restDelta: 0.001 });
@@ -275,7 +281,7 @@ export function CalmAppShell({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setScoobyOpen(true)}
+            onClick={openScooby}
             className="h-9 px-3 rounded-full bg-gradient-to-r from-sky-600 to-teal-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
             aria-label="Open SCOOBY voice assistant"
           >
@@ -381,7 +387,7 @@ export function CalmAppShell({
       <div className="hidden md:flex fixed bottom-5 right-5 z-30 items-center gap-2">
         <button
           type="button"
-          onClick={() => setScoobyOpen(true)}
+          onClick={openScooby}
           aria-label="Open SCOOBY voice assistant"
           title="SCOOBY Voice (Alt+S)"
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-gradient-to-r from-sky-600 via-cyan-600 to-teal-500 hover:brightness-105 text-white shadow-lg shadow-sky-600/30 text-xs font-semibold transition-transform hover:-translate-y-0.5 cursor-pointer whitespace-nowrap"
@@ -952,7 +958,6 @@ export function CalmAppShell({
         onClose={() => setScoobyOpen(false)}
         calm={calm}
         lifecare={lifecare}
-        todayIso={selectedDate}
         onUpdateCalm={onUpdateCalm}
         onRestoreCalm={onRestoreCalm}
         onPatchLifeCare={onPatchLifeCare}

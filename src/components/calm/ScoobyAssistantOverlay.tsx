@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CalendarDays, ListChecks, Orbit, LayoutGrid, PencilLine, ArrowRight,
+  AudioLines, Keyboard, SlidersHorizontal, Square,
   Mic,
   MicOff,
   RotateCcw,
@@ -15,7 +16,7 @@ import type { CalmLifeState, CalmTabKey } from '../../lib/calmLifeTypes';
 import type { LifeCareStore } from '../../lib/types';
 import {
   SCOOBY_VOICE_PROMPTS,
-  containsWakeWord,
+  containsWakeWord, detectScoobyLang, stripWakeWord,
   getScoobyGreeting,
   interpretScoobyCommand,
   type ScoobyActionReceipt,
@@ -23,16 +24,7 @@ import {
   type ScoobyLangPref,
   type ScoobyResolvedLang,
 } from '../../lib/scoobyEngine';
-import {
-  getSpeechRecognitionCtor,
-  isSpeechRecognitionSupported,
-  isSpeechSynthesisSupported,
-  speakScoobyText,
-  startMicLevelMeter,
-  stopSpeaking,
-  type BrowserSpeechRecognition,
-  type MicMeter,
-} from '../../lib/scoobySpeech';
+import { useScoobyVoice } from './useScoobyVoice';
 import { nowInKolkata } from '../../lib/calculations';
 import { ConfettiBurst } from './CalmPrimitives';
 import { ScoobyOrb, type ScoobyOrbMode } from './ScoobyOrb';
@@ -42,6 +34,8 @@ interface ScoobyMessage {
   role: 'user' | 'scooby';
   lang: ScoobyResolvedLang;
   text: string;
+  english?: string;
+  spokenText?: string;
   highlights?: string[];
   receipt?: ScoobyActionReceipt;
   confirmation?: ScoobyConfirmation;
@@ -55,12 +49,13 @@ interface UndoSnapshot {
   lifecare: LifeCareStore;
 }
 
+const destinations = ['Today', 'Calendar', 'Plans', 'Health', 'LifeCare', 'Money', 'Family', 'Reading', 'Journal', 'Docs', 'Home & Car', 'Notes'];
+
 export function ScoobyAssistantOverlay({
   open,
   onClose,
   calm,
   lifecare,
-  todayIso,
   onUpdateCalm,
   onRestoreCalm,
   onPatchLifeCare,
@@ -72,7 +67,6 @@ export function ScoobyAssistantOverlay({
   onClose: () => void;
   calm: CalmLifeState;
   lifecare: LifeCareStore;
-  todayIso: string;
   onUpdateCalm: (updater: (prev: CalmLifeState) => CalmLifeState) => void;
   onRestoreCalm: (snapshot: CalmLifeState) => void;
   onPatchLifeCare: (updater: (prev: LifeCareStore) => LifeCareStore) => void;
@@ -80,513 +74,182 @@ export function ScoobyAssistantOverlay({
   onNavigate: (tab: CalmTabKey, healthMode?: 'wellness' | 'lifecare') => void;
   toast: (msg: string) => void;
 }) {
-  const [langPref, setLangPref] = useState<ScoobyLangPref>('auto');
-  const [handsFree, setHandsFree] = useState(false);
-  const [panel,setPanel] = useState<'chat'|'apps'|'examples'>('chat');
+  const [langPref, setLangPref] = useState<ScoobyLangPref>(() => {
+    try {
+      const saved = localStorage.getItem('scooby.voice.language');
+      if (saved === 'ml' || saved === 'en') return saved;
+    } catch { /* Storage may be disabled. */ }
+    return 'auto';
+  });
+  const [panel, setPanel] = useState<'chat' | 'apps' | 'examples' | 'voice'>('chat');
   const input = useRef<HTMLInputElement>(null);
-  const destinations: [string, CalmTabKey][] = [
-    ['Today','today'],['Calendar','calendar'],['Plans','plans'],['Health','health'],
-    ['LifeCare','health'],['Money','money'],['Family','family'],['Reading','reading'],
-    ['Journal','journal'],['Docs','docs'],['Home & Car','home'],['Notes','notes']
-  ];
   const [wakeWordMode, setWakeWordMode] = useState(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
-  const [mobileDevice] = useState(() => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
-  const [orbMode, setOrbMode] = useState<ScoobyOrbMode>('idle');
-  const [listening, setListening] = useState(false);
-  const [interimText, setInterimText] = useState('');
   const [typedInput, setTypedInput] = useState('');
-  const [statusNote, setStatusNote] = useState<string | null>(null);
   const [confettiKey, setConfettiKey] = useState(0);
   const [messages, setMessages] = useState<ScoobyMessage[]>([]);
-  const [micSupported] = useState(() => isSpeechRecognitionSupported());
-  const [ttsSupported] = useState(() => isSpeechSynthesisSupported());
-
-  const recRef = useRef<BrowserSpeechRecognition | null>(null);
-  const meterRef = useRef<MicMeter | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
-  const calmRef = useRef(calm);
-  const lifecareRef = useRef(lifecare);
-  const langPrefRef = useRef(langPref);
-  const handsFreeRef = useRef(handsFree);
-  const wakeModeRef = useRef(wakeWordMode);
-  const voiceEnabledRef = useRef(voiceEnabled);
-  const openRef = useRef(open);
   const undoStackRef = useRef<UndoSnapshot[]>([]);
-  const pendingConfirmRef = useRef<{ msgId: string; confirmation: ScoobyConfirmation } | null>(null);
-  const speakingRef = useRef(false);
-  const mountedRef = useRef(true);
-  const startListeningRef = useRef<() => void>(() => {});
+  const pendingConfirmRef = useRef<string | null>(null);
+  const voice = useScoobyVoice(open, langPref, text => processUtterance(text, true), text => {
+    setPanel('chat');
+    setTypedInput(prev => prev ? prev.trimEnd() + ' ' + text : text);
+  });
+  const { phase, note, interim, orbMode, handsFree, voiceEnabled, micSupported, ttsSupported } = voice;
+  const micActive = phase !== 'off';
+  const showBackup = !micSupported || voice.offerBackup;
 
   useEffect(() => {
-    calmRef.current = calm;
-    lifecareRef.current = lifecare;
-  }, [calm, lifecare]);
+    if (open) endRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [messages, open]);
 
-  useEffect(() => {
-    langPrefRef.current = langPref;
-  }, [langPref]);
-
-  useEffect(() => {
-    handsFreeRef.current = handsFree;
-  }, [handsFree]);
-
-  useEffect(() => {
-    wakeModeRef.current = wakeWordMode;
-  }, [wakeWordMode]);
-
-  useEffect(() => {
-    voiceEnabledRef.current = voiceEnabled;
-  }, [voiceEnabled]);
-
-  useEffect(() => {
-    openRef.current = open;
-  }, [open]);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (open) {
-      endRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messages, interimText, open]);
-
-  const stopMic = useCallback(() => {
-    if (recRef.current) {
-      try {
-        recRef.current.onend = null;
-        recRef.current.abort();
-      } catch {
-        // ignore
-      }
-      recRef.current = null;
-    }
-    if (meterRef.current) {
-      meterRef.current.stop();
-      meterRef.current = null;
-    }
-    setListening(false);
-    setInterimText('');
-  }, []);
-
-  const sayText = useCallback(
-    (text: string, lang: ScoobyResolvedLang, nextModeAfter: ScoobyOrbMode = 'idle', resumeMic = false) => {
-      if (!voiceEnabledRef.current || !isSpeechSynthesisSupported()) {
-        setOrbMode(nextModeAfter);
-        if (resumeMic && handsFreeRef.current && openRef.current && isSpeechRecognitionSupported()) {
-          window.setTimeout(() => startListeningRef.current(), 260);
-        }
-        return;
-      }
-
-      speakingRef.current = true;
-      stopMic();
-      setOrbMode('speaking');
-
-      speakScoobyText(text, lang, {
-        onMissingVoice: (missingLang) => {
-          if (missingLang === 'ml') {
-            setStatusNote('Malayalam voice pack is not installed on this device — text replies work normally.');
-          }
-        },
-        onEnd: () => {
-          speakingRef.current = false;
-          if (!mountedRef.current || !openRef.current) return;
-          setOrbMode(nextModeAfter);
-          if (resumeMic && handsFreeRef.current && isSpeechRecognitionSupported()) {
-            window.setTimeout(() => {
-              if (openRef.current && !speakingRef.current) {
-                startListeningRef.current();
-              }
-            }, 320);
-          }
-        },
-      });
-    },
-    [stopMic]
-  );
-
-  const performUndo = useCallback(
-    (targetMsgId?: string) => {
-      const idx = targetMsgId
-        ? undoStackRef.current.findIndex((u) => u.msgId === targetMsgId)
-        : undoStackRef.current.length - 1;
-      if (idx < 0) {
-        const txt = langPrefRef.current === 'ml' ? 'തിരിച്ചാക്കാൻ അവസാന എൻട്രി ഒന്നുമില്ല.' : 'There is no recent SCOOBY entry to undo.';
-        setMessages((prev) => [
-          ...prev,
-          { id: `sc-${Date.now()}`, role: 'scooby', lang: langPrefRef.current === 'ml' ? 'ml' : 'en', text: txt },
-        ]);
-        sayText(txt, langPrefRef.current === 'ml' ? 'ml' : 'en', 'idle', true);
-        return;
-      }
-      const [snap] = undoStackRef.current.splice(idx, 1);
-      onRestoreCalm(snap.calm);
-      onRestoreLifeCare(snap.lifecare);
-      setMessages((prev) =>
-        prev.map((m) => (m.id === snap.msgId ? { ...m, undone: true } : m))
-      );
-      const txt = langPrefRef.current === 'ml' ? 'അവസാനം ചേർത്ത വിവരം തിരിച്ചാക്കി.' : 'Undone — your previous entry has been restored.';
-      setMessages((prev) => [
-        ...prev,
-        { id: `sc-${Date.now()}`, role: 'scooby', lang: langPrefRef.current === 'ml' ? 'ml' : 'en', text: txt },
-      ]);
-      toast(txt);
-      sayText(txt, langPrefRef.current === 'ml' ? 'ml' : 'en', 'idle', true);
-    },
-    [onRestoreCalm, onRestoreLifeCare, sayText, toast]
-  );
-
-  const resolveConfirmation = useCallback(
-    (msgId: string, decision: 'confirmed' | 'cancelled', replyLang: ScoobyResolvedLang = 'en') => {
-      pendingConfirmRef.current = null;
-      setMessages((prev) =>
-        prev.map((m) => (m.id === msgId ? { ...m, handledConfirmation: decision } : m))
-      );
-      const msgText =
-        decision === 'confirmed'
-          ? replyLang === 'ml'
-            ? 'സ്ഥിരീകരണം ലഭിച്ചു. സുരക്ഷയ്ക്കായി ഈ മാറ്റം ആ വിഭാഗത്തിനുള്ളിൽ നേരിട്ട് ചെയ്യൂ.'
-            : 'Confirmed. For your safety, please complete that sensitive change directly inside the relevant tab.'
-          : replyLang === 'ml'
-            ? 'റദ്ദാക്കി — ഒന്നും മാറ്റിയിട്ടില്ല.'
-            : 'Cancelled — nothing was deleted, changed, or shared.';
-      setMessages((prev) => [
-        ...prev,
-        { id: `sc-cf-${Date.now()}`, role: 'scooby', lang: replyLang, text: msgText },
-      ]);
-      sayText(msgText, replyLang, 'idle', true);
-    },
-    [sayText]
-  );
-
-  const processUtterance = useCallback(
-    (rawText: string, spoken = false) => {
-      const cleaned = rawText.trim();
-      if (!cleaned) return;
-
-      // Spoken confirmation response when gate is active
-      if (pendingConfirmRef.current) {
-        if (/^(?:yes|confirm|proceed|ok|okay|sure|അതെ|ശരി|ഉറപ്പാണ്)$/i.test(cleaned)) {
-          const { msgId } = pendingConfirmRef.current;
-          setMessages((prev) => [
-            ...prev,
-            { id: `u-${Date.now()}`, role: 'user', lang: langPrefRef.current === 'ml' ? 'ml' : 'en', text: cleaned },
-          ]);
-          resolveConfirmation(msgId, 'confirmed', /[\u0D00-\u0D7F]/.test(cleaned) ? 'ml' : 'en');
-          return;
-        }
-        if (/^(?:no|cancel|stop|never mind|nope|വേണ്ട|റദ്ദാക്കുക|നിർത്തൂ)$/i.test(cleaned)) {
-          const { msgId } = pendingConfirmRef.current;
-          setMessages((prev) => [
-            ...prev,
-            { id: `u-${Date.now()}`, role: 'user', lang: langPrefRef.current === 'ml' ? 'ml' : 'en', text: cleaned },
-          ]);
-          resolveConfirmation(msgId, 'cancelled', /[\u0D00-\u0D7F]/.test(cleaned) ? 'ml' : 'en');
-          return;
-        }
-      }
-
-      // If wake-word mode is enabled, ignore ambient chatter without "Scooby" / "സ്കൂബി"
-      if (spoken && wakeModeRef.current && !containsWakeWord(cleaned)) {
-        setStatusNote('Waiting for wake word "Hey Scooby" / "ഹേയ് സ്കൂബി"…');
-        return;
-      }
-
-      setStatusNote(null);
-      setOrbMode('thinking');
-      setPanel('chat');
-      const {hm,date} = nowInKolkata();
-      const query = cleaned.replace(/^(?:hey )?scooby[, ]*/i,'').replace(/[?.!]$/,'').trim().toLowerCase();
-      const destination = destinations.find(([label]) => query === 'open '+label.toLowerCase());
-      if (destination) {
-        onNavigate(destination[1], destination[0]==='LifeCare'?'lifecare':destination[0]==='Health'?'wellness':undefined);
-        onClose();
-        return;
-      }
-      if (['daily briefing','brief me','my day','plan my day','top priorities','next event'].includes(query)) {
-        const data=calmRef.current;
-        const tasks=data.tasks.filter(t=>!t.done && (!t.dueDate || t.dueDate<=date))
-          .sort((a,b)=>Number(b.topThree)-Number(a.topThree) || (a.dueDate||'z').localeCompare(b.dueDate||'z'));
-        const events=data.events.filter(e=>!e.done && e.date===date && (!e.time || e.time>=hm))
-          .sort((a,b)=>(a.time||'z').localeCompare(b.time||'z'));
-        const lines=[
-          ...(query==='top priorities'?[]:events.slice(0,query==='next event'?1:3).map(e=>(e.time||'Any time')+' · '+e.title)),
-          ...(query==='next event'?[]:tasks.slice(0,3).map(t=>(t.dueDate && t.dueDate<date?'Overdue':t.topThree?'Priority':'Task')+' · '+t.title))
-        ];
-        const title=query==='top priorities'?'Your task shortlist':query==='next event'?'Next on today’s calendar':'Today’s briefing';
-        const reply=lines.length?title:title+' — nothing pending here.';
-        const id=String(Date.now());
-        setMessages(prev=>[...prev,{id:'u'+id,role:'user',lang:'en',text:cleaned},
-          {id:'b'+id,role:'scooby',lang:'en',text:reply,highlights:lines}]);
-        setOrbMode('idle');
-        if(spoken) sayText([reply,...lines].join('. '),'en','idle',true);
-        return;
-      }
-      const result = interpretScoobyCommand(
-        cleaned,
-        calmRef.current,
-        lifecareRef.current,
-        date,
-        hm,
-        langPrefRef.current
-      );
-
-      setMessages((prev) => [
-        ...prev,
-        { id: `u-${Date.now()}`, role: 'user', lang: result.lang, text: cleaned },
-      ]);
-
-      if (result.kind === 'undo') {
-        performUndo();
-        return;
-      }
-
-      const msgId = `sc-${Date.now() + 1}`;
-      const hasMutation = Boolean(result.calmPatch || result.lifecarePatch);
-      if (hasMutation) {
-        undoStackRef.current.push({
-          msgId,
-          calm: calmRef.current,
-          lifecare: lifecareRef.current,
-        });
-        if (undoStackRef.current.length > 20) undoStackRef.current.shift();
-        if (result.calmPatch) onUpdateCalm(result.calmPatch);
-        if (result.lifecarePatch) onPatchLifeCare(result.lifecarePatch);
-        setConfettiKey((k) => k + 1);
-        toast(`SCOOBY: ${result.receipt?.summary || 'Entry saved'}`);
-      }
-
-      if (result.kind === 'navigate' && result.navigateTo) {
-        onNavigate(result.navigateTo, result.healthSubMode);
-      }
-
-      if (result.confirmation) {
-        pendingConfirmRef.current = { msgId, confirmation: result.confirmation };
-      }
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: msgId,
-          role: 'scooby',
-          lang: result.lang,
-          text: result.displayText,
-          highlights: result.highlights,
-          receipt: result.receipt,
-          confirmation: result.confirmation,
-        },
-      ]);
-
-      const nextOrb: ScoobyOrbMode = result.confirmation
-        ? 'confirming'
-        : hasMutation
-          ? 'saved'
-          : 'idle';
-      sayText(result.spokenText, result.lang, nextOrb, true);
-    },
-    [onNavigate, onPatchLifeCare, onUpdateCalm, performUndo, resolveConfirmation, sayText, toast, todayIso]
-  );
-
-  const startListening = useCallback(() => {
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) {
-      setStatusNote('Voice input is not supported in this browser (try Chrome or Edge). Type below anytime.');
-      setOrbMode('idle');
-      return;
-    }
-    if (speakingRef.current) {
-      stopSpeaking();
-      speakingRef.current = false;
-    }
-    stopMic();
-
-    try {
-      const rec = new Ctor();
-      // Android Chrome frequently exposes the microphone but cannot start its Malayalam
-      // recognition service. Manglish is understood reliably through the Indian English model.
-      rec.lang = langPrefRef.current === 'ml' && !mobileDevice ? 'ml-IN' : 'en-IN';
-      rec.continuous = false;
-      rec.interimResults = true;
-      rec.maxAlternatives = 1;
-
-      rec.onstart = () => {
-        if (!mountedRef.current || !openRef.current) return;
-        setListening(true);
-        setOrbMode('listening');
-        setStatusNote(null);
-      };
-
-      rec.onresult = (event) => {
-        let interim = '';
-        let finalChunk = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const r = event.results[i];
-          if (r.isFinal) finalChunk += r[0].transcript;
-          else interim += r[0].transcript;
-        }
-        setInterimText(interim);
-        if (finalChunk.trim()) {
-          setInterimText('');
-          stopMic();
-          processUtterance(finalChunk.trim(), true);
-        }
-      };
-
-      rec.onerror = (event) => {
-        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          setStatusNote('Microphone permission denied — allow mic access or type below.');
-          setHandsFree(false);
-          stopMic();
-          setOrbMode('idle');
-          return;
-        }
-        if (event.error === 'no-speech') {
-          setListening(false);
-          setStatusNote(mobileDevice ? 'I did not catch that. Tap Talk to SCOOBY and speak after the blue pulse appears.' : 'I did not catch that. Tap the orb and try again.');
-          if (handsFreeRef.current && openRef.current && !speakingRef.current) {
-            window.setTimeout(() => startListeningRef.current(), 500);
-          }
-          return;
-        }
-        if (event.error === 'language-not-supported') {
-          setStatusNote('Malayalam voice input is unavailable in this browser. Speak Malayalam in English letters, or choose English.');
-          setLangPref('auto');
-          setOrbMode('idle');
-          setListening(false);
-          return;
-        }
-        if (event.error === 'network') {
-          setStatusNote('Voice service could not connect. Check your internet and tap Talk to SCOOBY again.');
-          setListening(false);
-          setOrbMode('idle');
-          return;
-        }
-        if (event.error !== 'aborted') {
-          setStatusNote(`Mic paused (${event.error}). Tap the orb to speak again.`);
-          setListening(false);
-          setOrbMode('idle');
-        }
-      };
-
-      rec.onend = () => {
-        setListening(false);
-        setInterimText('');
-        if (openRef.current && handsFreeRef.current && !speakingRef.current && recRef.current === rec) {
-          window.setTimeout(() => {
-            if (openRef.current && handsFreeRef.current && !speakingRef.current) {
-              startListeningRef.current();
-            }
-          }, 260);
-        }
-      };
-
-      recRef.current = rec;
-      try {
-        rec.start();
-      } catch {
-        setListening(false);
-        setOrbMode('idle');
-        setStatusNote('The phone microphone is busy. Close another voice app, then tap Talk to SCOOBY again.');
-        return;
-      }
-      void startMicLevelMeter().then((meter) => {
-        if (meter && openRef.current && recRef.current === rec) {
-          meterRef.current = meter;
-        } else {
-          meter?.stop();
-        }
-      });
-    } catch {
-      setStatusNote('Could not start microphone. Tap the orb to retry or type below.');
-      setListening(false);
-      setOrbMode('idle');
-    }
-  }, [processUtterance, stopMic]);
-
-  useEffect(() => {
-    startListeningRef.current = startListening;
-  }, [startListening]);
-
-  // Greet cleanly on first open; stop audio/mic cleanly on close
-  useEffect(() => {
-    if (open) {
-      if (messages.length === 0) {
-        const greeting = getScoobyGreeting(langPrefRef.current, calmRef.current.profileName);
-        setMessages([{ id: 'scooby-welcome', role: 'scooby', lang: greeting.lang, text: greeting.text }]);
-        setPanel('chat');
-      }
-    } else {
-      stopMic();
-      stopSpeaking();
-      speakingRef.current = false;
-      setOrbMode('idle');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  // Keyboard Escape closes overlay
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
+    const greeting = getScoobyGreeting(langPref, calm.profileName);
+    setMessages(prev => prev.length ? prev : [{ id: 'scooby-welcome', role: 'scooby', lang: greeting.lang, text: greeting.text,
+      english: getScoobyGreeting('en', calm.profileName).text }]);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, onClose, langPref, calm.profileName]);
 
-  const toggleMic = () => {
-    if (listening) {
-      stopMic();
-      setOrbMode('idle');
-    } else {
-      startListening();
+  function respond(english: string, malayalam: string, lang: ScoobyResolvedLang) {
+    const reply = { lang, text: lang === 'ml' ? malayalam : english, english };
+    setMessages(prev => [...prev, { id: 'sc-' + Date.now(), role: 'scooby', ...reply }]);
+    voice.say(reply, { resume: true });
+    return reply.text;
+  }
+
+  function performUndo(targetMsgId?: string, lang: ScoobyResolvedLang = langPref === 'ml' ? 'ml' : 'en') {
+    const stack = undoStackRef.current;
+    const last = stack[stack.length - 1];
+    if (!last || (targetMsgId && last.msgId !== targetMsgId)) {
+      respond('Only the most recent Scooby entry can be undone.', 'അവസാനം ചേർത്ത വിവരം മാത്രമേ തിരിച്ചാക്കാനാകൂ.', lang);
+      return;
     }
-  };
+    stack.pop();
+    onRestoreCalm(last.calm);
+    onRestoreLifeCare(last.lifecare);
+    setMessages(prev => prev.map(m => m.id === last.msgId ? { ...m, undone: true } : m));
+    toast(respond('Undone. Your previous entry has been restored.', 'അവസാനം ചേർത്ത വിവരം തിരിച്ചാക്കി.', lang));
+  }
 
-  const handleLanguageChange = (next: ScoobyLangPref) => {
+  function resolveConfirmation(id: string, decision: 'confirmed' | 'cancelled', lang: ScoobyResolvedLang) {
+    if (id !== pendingConfirmRef.current) return;
+    pendingConfirmRef.current = null;
+    setMessages(prev => prev.map(m => m.id === id ? { ...m, handledConfirmation: decision } : m));
+    if (decision === 'confirmed') {
+      respond('For your safety, please complete that change in the relevant section. Nothing has changed yet.',
+        'സുരക്ഷയ്ക്കായി ഈ മാറ്റം ആ വിഭാഗത്തിനുള്ളിൽ നേരിട്ട് ചെയ്യൂ. ഇതുവരെ ഒന്നും മാറ്റിയിട്ടില്ല.', lang);
+    } else {
+      respond('Cancelled. Nothing was deleted, changed, or shared.', 'റദ്ദാക്കി. ഒന്നും മാറ്റിയിട്ടില്ല.', lang);
+    }
+  }
+
+  function processUtterance(rawText: string, spoken = false) {
+    const cleaned = rawText.trim();
+    if (!cleaned) return;
+    setPanel('chat');
+    const command = stripWakeWord(cleaned).replace(/[.!?।]+$/, '').trim();
+    if (/^(stop listening|stop talking|end conversation|turn off hands[ -]?free|കേൾക്കുന്നത് നിർത്തൂ|സംസാരം നിർത്തൂ)$/i.test(command)) {
+      voice.stop();
+      respond('I’ve stopped listening.', 'ഞാൻ കേൾക്കുന്നത് നിർത്തി.', langPref === 'ml' ? 'ml' : 'en');
+      return;
+    }
+    const pending = pendingConfirmRef.current;
+    const yes = /^(yes|confirm|proceed|ok|okay|sure|അതെ|ശരി|ഉറപ്പാണ്)$/i.test(command);
+    const no = /^(no|cancel|stop|never mind|nope|വേണ്ട|റദ്ദാക്കുക|നിർത്തൂ)$/i.test(command);
+    if (spoken && wakeWordMode && !containsWakeWord(cleaned) && !(pending && (yes || no))) {
+      voice.waitForWakeWord();
+      return;
+    }
+    const lang = detectScoobyLang(cleaned, langPref);
+    setMessages(prev => [...prev, { id: 'u-' + Date.now(), role: 'user', lang, text: cleaned }]);
+    if (pending) {
+      if (yes || no) return resolveConfirmation(pending, yes ? 'confirmed' : 'cancelled', lang);
+      pendingConfirmRef.current = null;
+      setMessages(prev => prev.map(m => m.id === pending ? { ...m, handledConfirmation: 'cancelled' } : m));
+    }
+
+    const { hm, date } = nowInKolkata();
+    const result = interpretScoobyCommand(cleaned, calm, lifecare, date, hm, langPref);
+    if (result.kind === 'undo') return performUndo(undefined, result.lang);
+    // Obtain an equivalent English line for phones with no Malayalam voice.
+    // Only the primary result is applied, never the translation or replays.
+    const english = result.lang === 'ml'
+      ? interpretScoobyCommand(cleaned, calm, lifecare, date, hm, 'en').spokenText
+      : undefined;
+    const hasMutation = Boolean(result.calmPatch || result.lifecarePatch);
+    if (hasMutation) {
+      const stack = undoStackRef.current;
+      stack.push({ msgId: result.id, calm, lifecare });
+      if (stack.length > 20) stack.shift();
+      if (result.calmPatch) onUpdateCalm(result.calmPatch);
+      if (result.lifecarePatch) onPatchLifeCare(result.lifecarePatch);
+      setConfettiKey(k => k + 1);
+      toast(`SCOOBY: ${result.receipt?.summary || 'Entry saved'}`);
+    }
+    if (result.confirmation) pendingConfirmRef.current = result.id;
+    setMessages(prev => [...prev, {
+      id: result.id, role: 'scooby', lang: result.lang, text: result.displayText,
+      spokenText: result.spokenText, english, highlights: result.highlights,
+      receipt: result.receipt, confirmation: result.confirmation,
+    }]);
+    const navigating = result.kind === 'navigate' && result.navigateTo;
+    if (navigating) onNavigate(navigating, result.healthSubMode);
+    voice.say({ text: result.spokenText, lang: result.lang, english }, {
+      then: result.confirmation ? 'confirming' : hasMutation ? 'saved' : 'idle',
+      resume: !navigating,
+      after: navigating ? onClose : undefined,
+    });
+  }
+
+  function handleLanguageChange(next: ScoobyLangPref) {
     setLangPref(next);
-    langPrefRef.current = next;
-    const ack =
-      next === 'ml'
-        ? 'മലയാളത്തിലേക്ക് മാറി. പറയാം!'
-        : next === 'en'
-          ? 'Switched to English. Ready when you are.'
-          : 'Auto mode active — speak English or Malayalam.';
-    const resolved: ScoobyResolvedLang = next === 'ml' ? 'ml' : 'en';
-    setMessages((prev) => [...prev, { id: `lang-${Date.now()}`, role: 'scooby', lang: resolved, text: ack }]);
-    sayText(ack, resolved, 'idle', listening);
-  };
+    try { localStorage.setItem('scooby.voice.language', next); } catch { /* Optional. */ }
+    const english = next === 'ml' ? 'Malayalam selected.' : next === 'en' ? 'English selected.' : 'Using your device language.';
+    voice.say({ text: next === 'ml' ? 'മലയാളത്തിലേക്ക് മാറി. പറയാം!' : english,
+      lang: next === 'ml' ? 'ml' : 'en', english }, { resume: true });
+  }
 
+  const inputLanguage = voice.locale === 'ml-IN' ? 'മലയാളം' : 'English';
   const statusHeadline =
-    orbMode === 'listening'
-      ? wakeWordMode
-        ? 'Listening for "Hey Scooby"…'
-        : langPref === 'ml'
-          ? 'കേൾക്കുന്നു… സംസാരിക്കൂ'
-          : 'Listening… speak naturally'
-      : orbMode === 'thinking'
-        ? 'Understanding…'
-        : orbMode === 'speaking'
-          ? 'SCOOBY speaking…'
-          : orbMode === 'confirming'
-            ? 'Waiting for your confirmation'
-            : orbMode === 'saved'
-              ? 'Entry saved to your app'
-              : 'Tap the orb and speak';
+    phase === 'starting' ? 'Starting microphone…'
+    : phase === 'loading' ? 'Preparing device mic…'
+    : phase === 'processing' ? 'Transcribing…'
+    : orbMode === 'listening' ? phase === 'browser' && wakeWordMode
+      ? 'Listening for “Hey Scooby”…'
+      : voice.locale === 'ml-IN' ? 'കേൾക്കുന്നു… സംസാരിക്കൂ' : 'Listening… speak now'
+    : orbMode === 'speaking' ? 'Scooby is speaking…'
+    : orbMode === 'confirming' ? 'Waiting for confirmation'
+    : orbMode === 'saved' ? 'Entry saved'
+    : !micSupported ? 'Choose a voice input'
+    : 'Talk to Scooby';
+  const micLabel = phase === 'listening' ? 'Finish' : phase === 'processing' || phase === 'loading' ? 'Cancel'
+    : micActive ? 'Stop mic' : orbMode === 'speaking' ? 'Interrupt' : micSupported ? 'Talk to SCOOBY' : 'Mic options';
 
-  const handleSendText = (e: React.FormEvent) => {
+  function handleMic() {
+    if (!micSupported && !micActive) {
+      voice.stop();
+      setPanel('voice');
+      return;
+    }
+    setPanel('chat');
+    voice.toggleMic();
+  }
+
+  function togglePanel(next: 'apps' | 'examples' | 'voice') {
+    voice.stop();
+    setPanel(panel === next ? 'chat' : next);
+  }
+
+  function handleSendText(e: React.FormEvent) {
     e.preventDefault();
     const q = typedInput.trim();
     if (!q) return;
     setTypedInput('');
+    input.current?.blur();
     processUtterance(q);
-  };
+  }
 
   return (
     <AnimatePresence>
@@ -615,15 +278,17 @@ export function ScoobyAssistantOverlay({
                 <h2 className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
                   SCOOBY
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
+                <p className="sc-subtitle text-xs flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                   <span>English &amp; മലയാളം</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Personal assistant</span>
+
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 sc-head-actions">
+                <button type="button" className="sc-test" onClick={voice.testVoice} disabled={!ttsSupported}>
+                  <Volume2 size={15}/> Test voice
+                </button>
                 {/* Language Segmented Control */}
                 <div
                   role="group"
@@ -640,7 +305,7 @@ export function ScoobyAssistantOverlay({
                     <button
                       key={opt.key}
                       type="button"
-                      onClick={() => handleLanguageChange(opt.key)}
+                      aria-pressed={langPref === opt.key} onClick={() => handleLanguageChange(opt.key)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         langPref === opt.key
                           ? 'bg-sky-600 text-white shadow-sm'
@@ -654,11 +319,7 @@ export function ScoobyAssistantOverlay({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    const next = !voiceEnabled;
-                    setVoiceEnabled(next);
-                    if (!next) stopSpeaking();
-                  }}
+                  onClick={voice.toggleVoice}
                   aria-label={voiceEnabled ? 'Mute SCOOBY voice' : 'Unmute SCOOBY voice'}
                   className={`w-10 h-10 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
                     voiceEnabled
@@ -692,7 +353,7 @@ export function ScoobyAssistantOverlay({
                 <button
                   key={opt.key}
                   type="button"
-                  onClick={() => handleLanguageChange(opt.key)}
+                  aria-pressed={langPref === opt.key} onClick={() => handleLanguageChange(opt.key)}
                   className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                     langPref === opt.key
                       ? 'bg-sky-600 text-white'
@@ -712,76 +373,43 @@ export function ScoobyAssistantOverlay({
 
                 <ScoobyOrb
                   mode={orbMode}
-                  getMicLevel={() => meterRef.current?.getLevel() ?? 0.22}
                   size={196}
-                  className="w-[136px] h-[136px] md:w-[196px] md:h-[196px]"
-                  onClick={toggleMic}
-                  ariaLabel={listening ? 'Stop listening' : 'Start listening with SCOOBY'}
+                  className="sc-orb w-[136px] h-[136px] md:w-[196px] md:h-[196px]"
+                  onClick={handleMic}
+                  ariaLabel={micActive ? micLabel : 'Talk with Scooby'}
                 />
-
-                <p className="mt-2.5 md:mt-4 text-sm font-semibold text-slate-900 dark:text-slate-100 text-center">
-                  {statusHeadline}
-                </p>
-
-                {interimText ? (
-                  <p className="mt-1.5 text-xs text-sky-700 dark:text-sky-300 text-center max-w-xs min-h-[1.25rem]">
-                    “{interimText}”
-                  </p>
-                ) : statusNote ? (
-                  <p className="mt-1.5 text-[11px] text-amber-700 dark:text-amber-300 text-center max-w-xs leading-relaxed">
-                    {statusNote}
-                  </p>
-                ) : (
-                  <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 text-center max-w-xs">
-                    {micSupported
-                      ? ttsSupported
-                        ? 'Speak commands in English, Malayalam, or Manglish.'
-                        : 'Speech output unavailable here — text replies shown.'
-                      : 'Voice mic unavailable in this browser — type below.'}
-                  </p>
-                )}
-
-                {/* Hands-free Controls */}
-                <div className="mt-3 md:mt-5 flex flex-wrap items-center justify-center gap-2 w-full">
-                  <button
-                    type="button"
-                    onClick={toggleMic}
-                    className={`min-h-[40px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      listening
-                        ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                        : 'bg-sky-600 hover:bg-sky-700 text-white'
-                    }`}
-                  >
-                    {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                    {listening ? 'Stop mic' : 'Talk to SCOOBY'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setHandsFree((h) => !h)}
-                    aria-pressed={handsFree}
-                    className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      handsFree
-                        ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    Hands-free: {handsFree ? 'On' : 'Off'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setWakeWordMode((w) => !w)}
-                    aria-pressed={wakeWordMode}
-                    className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      wakeWordMode
-                        ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300'
-                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    Wake word: {wakeWordMode ? 'On' : 'Off'}
-                  </button>
+                <div className="sc-voice-state" role="status">
+                  <p>{statusHeadline}</p>
+                  <p>{interim ? '“' + interim + '”' : note || (
+                    !ttsSupported ? 'This browser has no speech output.'
+                      : !voiceEnabled ? 'Replies muted. Tap the speaker to hear replies.'
+                      : handsFree ? 'Hands-free · ' + inputLanguage + ' · Say “stop listening” to finish.'
+                      : 'Mic · ' + inputLanguage + (langPref === 'auto' ? ' (device)' : '') + ' · ' + (wakeWordMode ? 'Say “Hey Scooby” first' : 'Voice replies on')
+                  )}</p>
                 </div>
+                <div className="sc-voice-actions">
+                  <button type="button" className="sc-talk" onClick={handleMic} data-active={micActive}>
+                    {micActive ? <MicOff/> : <Mic/>}{micLabel}
+                  </button>
+                  {orbMode === 'speaking' || phase === 'listening' ? (
+                    <button type="button" onClick={voice.stop}><Square/>Stop</button>
+                  ) : showBackup && !micActive ? (
+                    <button type="button" onClick={() => {
+                      voice.stop(); setPanel('chat'); input.current?.focus();
+                    }}><Keyboard/>Dictate</button>
+                  ) : (
+                    <button type="button" disabled={!micSupported} onClick={() => {
+                      setPanel('chat'); voice.toggleHandsFree();
+                    }} aria-pressed={handsFree}><AudioLines/>Hands-free</button>
+                  )}
+                  <button type="button" onClick={() => togglePanel('voice')} aria-expanded={panel === 'voice'}
+                    aria-label="Voice settings" className="sc-settings"><SlidersHorizontal/></button>
+                </div>
+                {showBackup && panel !== 'voice' && !micActive && (
+                  <button type="button" className="sc-backup-link" onClick={() => togglePanel('voice')}>
+                    Try the on-device mic <ArrowRight size={14}/>
+                  </button>
+                )}
               </div>
 
               {/* Right: Live Bilingual Transcript & Logged Receipts */}
@@ -790,11 +418,31 @@ export function ScoobyAssistantOverlay({
                   <button onClick={()=>processUtterance('Daily briefing')}><Orbit/>Brief me</button>
                   <button onClick={()=>processUtterance('Top priorities')}><ListChecks/>Priorities</button>
                   <button onClick={()=>processUtterance('Next event')}><CalendarDays/>Next event</button>
-                  <button aria-expanded={panel==='apps'} onClick={()=>setPanel(panel==='apps'?'chat':'apps')}><LayoutGrid/>Apps</button>
-                  <button aria-expanded={panel==='examples'} onClick={()=>setPanel(panel==='examples'?'chat':'examples')}><PencilLine/>Examples</button>
+                  <button aria-expanded={panel==='apps'} onClick={()=>togglePanel('apps')}><LayoutGrid/>Apps</button>
+                  <button aria-expanded={panel==='examples'} onClick={()=>togglePanel('examples')}><PencilLine/>Examples</button>
                 </div>
-                {panel!=='chat' && <div className="sc-options">
-                  {panel==='apps'?destinations.map(([name])=><button key={name} onClick={()=>processUtterance('Open '+name)}>{name} ↗</button>):
+                {panel === 'voice' && (
+                  <div className="sc-voice-options">
+                    <div>
+                      <button type="button" onClick={voice.testVoice} disabled={!ttsSupported}><Volume2/>Test voice</button>
+                      <button type="button" onClick={() => setWakeWordMode(!wakeWordMode)} aria-pressed={wakeWordMode}>
+                        <AudioLines/>Hey Scooby · {wakeWordMode ? 'On' : 'Off'}
+                      </button>
+                    </div>
+                    <p>Hands-free listens between replies while Scooby is open. Your browser may use an online speech service. Choose മലയാളം for Malayalam speech.</p>
+                    <div>
+                      <button type="button" onClick={() => { setPanel('chat'); voice.listenOnDevice(); }}>
+                        <Mic/>Use device mic
+                      </button>
+                      <button type="button" onClick={() => { voice.stop(); setPanel('chat'); input.current?.focus(); }}>
+                        <Keyboard/>Keyboard mic
+                      </button>
+                    </div>
+                    <p>Device mic transcribes short clips on this device. First use downloads about 70 MB including a model from Hugging Face. Check the text before sending. For keyboard dictation, tap the mic on your phone’s keyboard.</p>
+                  </div>
+                )}
+                {(panel === 'apps' || panel === 'examples') && <div className="sc-options">
+                  {panel==='apps'?destinations.map(name =><button key={name} onClick={()=>processUtterance('Open '+name)}>{name} ↗</button>):
                     SCOOBY_VOICE_PROMPTS.map(p=><button key={p.text} onClick={()=>{setTypedInput(p.text);setPanel('chat');input.current?.focus()}}>{p.text}</button>)}
                 </div>}
 
@@ -825,6 +473,14 @@ export function ScoobyAssistantOverlay({
                           </ul>
                         )}
 
+                        {m.role === 'scooby' && ttsSupported && (
+                          <button type="button" className="sc-replay" onClick={() => voice.say({
+                            text: m.spokenText || m.text, lang: m.lang, english: m.english,
+                          }, { explicit: true, resume: true })}>
+                            <Volume2 size={15}/> Play reply
+                          </button>
+                        )}
+
                         {/* Auto-logged entry receipt */}
                         {m.receipt && (
                           <div className="mt-3 pt-2.5 border-t border-slate-200/80 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -844,10 +500,10 @@ export function ScoobyAssistantOverlay({
                               </span>
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
-                              {m.receipt.canUndo && !m.undone && (
+                              {m.receipt.canUndo && !m.undone && undoStackRef.current.at(-1)?.msgId === m.id && (
                                 <button
                                   type="button"
-                                  onClick={() => performUndo(m.id)}
+                                  onClick={() => performUndo(m.id, m.lang)}
                                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-amber-400 font-semibold cursor-pointer"
                                 >
                                   <RotateCcw className="w-3 h-3" />
@@ -917,7 +573,7 @@ export function ScoobyAssistantOverlay({
                 >
                   <input
                     type="text"
-                    ref={input} value={typedInput}
+                    ref={input} value={typedInput} onFocus={voice.stop} enterKeyHint="send"
                     onChange={(e) => setTypedInput(e.target.value)}
                     placeholder={
                       langPref === 'ml'

@@ -1,4 +1,4 @@
-import type { ScoobyResolvedLang } from './scoobyEngine';
+import type { ScoobyLangPref, ScoobyResolvedLang } from './scoobyEngine';
 
 /** Minimal structural interface for browser Web Speech API (zero external deps, 100% free). */
 export interface SpeechRecognitionResultLike {
@@ -44,147 +44,258 @@ export function isSpeechRecognitionSupported(): boolean {
   return Boolean(getSpeechRecognitionCtor());
 }
 
-export function isSpeechSynthesisSupported(): boolean {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window;
+// A recognition turn owns the mic exclusively. A second getUserMedia stream
+// for the visualizer can take audio focus away from the phone recognizer.
+export function recognitionLocale(pref: ScoobyLangPref, deviceLanguage = navigator.language) {
+  if (pref === 'ml' || (pref === 'auto' && /^ml(?:[-_]|$)/i.test(deviceLanguage))) return 'ml-IN';
+  return /^en-/i.test(deviceLanguage) ? deviceLanguage : 'en-IN';
 }
 
-export interface VoiceAvailability {
-  hasMalayalamVoice: boolean;
-  hasEnglishVoice: boolean;
-  selectedVoiceName?: string;
+export interface RecognitionHandlers {
+  onListening: () => void;
+  onInterim: (text: string) => void;
+  onResult: (text: string) => void;
+  onFailure: (reason: string, draft: string) => void;
 }
 
-/** Picks the clearest free system voice for Malayalam or English. */
-export function selectBestVoice(lang: ScoobyResolvedLang): { voice: SpeechSynthesisVoice | null; availability: VoiceAvailability } {
-  if (!isSpeechSynthesisSupported()) {
-    return { voice: null, availability: { hasMalayalamVoice: false, hasEnglishVoice: false } };
+export function createRecognitionTurn(locale: string, handlers: RecognitionHandlers) {
+  let rec: BrowserSpeechRecognition | null = null;
+  let closed = false;
+  let finalText = '';
+  let draft = '';
+  let timer: number | undefined;
+  function release(abort: boolean) {
+    closed = true;
+    window.clearTimeout(timer);
+    if (!rec) return;
+    rec.onstart = rec.onresult = rec.onend = rec.onerror = null;
+    if (abort) {
+      try { rec.abort(); } catch { /* The browser may already have released it. */ }
+    }
+    rec = null;
   }
-  const voices = window.speechSynthesis.getVoices();
-  const mlVoice =
-    voices.find((v) => v.lang.toLowerCase() === 'ml-in') ||
-    voices.find((v) => v.lang.toLowerCase().startsWith('ml')) ||
-    null;
-  const enVoice =
-    voices.find((v) => v.lang.toLowerCase() === 'en-in' && /google|natural|enhanced|rishi|veena/i.test(v.name)) ||
-    voices.find((v) => v.lang.toLowerCase() === 'en-in') ||
-    voices.find((v) => v.lang.toLowerCase() === 'en-gb') ||
-    voices.find((v) => v.lang.toLowerCase().startsWith('en-us')) ||
-    voices.find((v) => v.lang.toLowerCase().startsWith('en')) ||
-    null;
 
-  const chosen = lang === 'ml' ? mlVoice : enVoice;
+  function finish(reason?: string) {
+    if (closed) return;
+    release(Boolean(reason));
+    if (finalText) handlers.onResult(finalText);
+    else handlers.onFailure(reason || 'no-speech', draft);
+  }
+
+  function watchdog(ms: number, reason: string) {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => finish(reason), ms);
+  }
+
   return {
-    voice: chosen,
-    availability: {
-      hasMalayalamVoice: Boolean(mlVoice),
-      hasEnglishVoice: Boolean(enVoice),
-      selectedVoiceName: chosen?.name,
+    abort: () => release(true),
+    start() {
+      if (closed || rec) return;
+      const Ctor = getSpeechRecognitionCtor();
+      if (!Ctor) return finish('unsupported');
+      if (window.isSecureContext === false) return finish('insecure');
+      try {
+        rec = new Ctor();
+        rec.lang = locale;
+        rec.continuous = false;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        rec.onstart = () => {
+          if (closed || finalText) return;
+          watchdog(25000, 'no-speech');
+          handlers.onListening();
+        };
+        rec.onresult = (event) => {
+          if (closed || finalText) return;
+          const chunks: string[] = [];
+          let complete = true;
+          for (let i = 0; i < event.results.length; i++) {
+            const result = event.results[i];
+            const transcript = result[0]?.transcript?.trim();
+            if (!transcript) continue;
+            if (!result.isFinal) complete = false;
+            chunks.push(transcript);
+          }
+          if (!chunks.length) return;
+          draft = chunks.join(' ');
+          handlers.onInterim(draft);
+          if (!complete) {
+            watchdog(10000, 'no-speech');
+            return;
+          }
+          // Wait for audio focus to return before speaking. Some Android
+          // implementations repeat the final result or never fire onend.
+          finalText = draft;
+          watchdog(850, 'end-timeout');
+          try { rec?.stop(); } catch { /* Wait for onend or watchdog. */ }
+        };
+        rec.onend = () => finish();
+        rec.onerror = (event) => finish(event.error);
+        watchdog(15000, 'start-timeout');
+        rec.start();
+      } catch (err) {
+        finish(err instanceof Error && err.name === 'NotAllowedError' ? 'not-allowed' : 'audio-capture');
+      }
     },
   };
 }
 
-export function stopSpeaking(): void {
-  if (!isSpeechSynthesisSupported()) return;
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    // ignore
+export function recognitionHint(reason: string, locale: string) {
+  switch (reason) {
+    case 'insecure': return 'Open the HTTPS site to use your microphone.';
+    case 'not-allowed': return 'Allow microphone access for this site and your browser in phone settings. Then tap Talk again.';
+    case 'service-not-allowed':
+    case 'unsupported': return 'Browser voice input is unavailable. Try the device mic below or use your keyboard’s microphone.';
+    case 'language-not-supported': return (locale === 'ml-IN' ? 'Malayalam' : 'English') + ' recognition is unavailable here. Try the device mic or keyboard dictation.';
+    case 'network': return 'The speech service couldn’t connect. Check your connection or try the device mic.';
+    case 'no-speech': return 'I didn’t hear anything. Tap Talk and speak after “Listening” appears.';
+    case 'start-timeout': return 'The mic didn’t start. Check microphone access or try the device mic.';
+    case 'audio-capture': return 'Check that the mic is connected and no other app is using it. Then tap Talk.';
+    default: return 'Voice input stopped. Tap Talk to retry or use the device mic.';
   }
 }
 
-export function speakScoobyText(
-  text: string,
-  lang: ScoobyResolvedLang,
-  opts?: {
-    rate?: number;
-    pitch?: number;
-    onStart?: () => void;
-    onEnd?: () => void;
-    onMissingVoice?: (lang: ScoobyResolvedLang) => void;
-  }
-): void {
-  if (!isSpeechSynthesisSupported() || !text.trim()) {
-    opts?.onEnd?.();
-    return;
-  }
+export function isSpeechSynthesisSupported(): boolean {
+  return typeof window !== 'undefined' && typeof window.speechSynthesis?.speak === 'function'
+    && typeof window.SpeechSynthesisUtterance === 'function';
+}
 
+function voices() {
+  try { return window.speechSynthesis.getVoices(); } catch { return []; }
+}
+
+function chooseVoice(list: SpeechSynthesisVoice[], lang: ScoobyResolvedLang) {
+  const matches = list.filter(v => v.lang.toLowerCase().split(/[-_]/)[0] === lang);
+  const local = matches.filter(v => v.localService);
+  const candidates = local.length ? local : matches;
+  return candidates.find(v => /[-_]in$/i.test(v.lang)) || candidates.find(v => v.default) || candidates[0];
+}
+
+// Keep active utterances alive on mobile and detach them before cancellation.
+// A delayed end/error from cancelled speech must never reopen the microphone.
+let current: SpeechSynthesisUtterance | null = null;
+let timer: number | undefined;
+function detach() {
+  window.clearTimeout(timer);
+  if (current) current.onstart = current.onend = current.onerror = null;
+  current = null;
+}
+
+export function stopSpeaking() {
+  if (!current) return;
+  detach();
+  try { window.speechSynthesis.cancel(); } catch { /* Already stopped. */ }
+}
+
+export function prepareScoobyVoice() {
+  if (!isSpeechSynthesisSupported() || current) return;
+  voices();
+  // Use the opening tap to activate playback before asynchronous recognition.
+  // Never ask for microphone permission until the user actually starts a turn.
+  try {
+    const synth = window.speechSynthesis;
+    if (synth.speaking) return;
+    if (synth.paused) synth.resume();
+    const warmup = new window.SpeechSynthesisUtterance(' ');
+    warmup.volume = 0;
+    current = warmup;
+    warmup.onend = warmup.onerror = () => { if (current === warmup) detach(); };
+    timer = window.setTimeout(() => { if (current === warmup) stopSpeaking(); }, 700);
+    synth.speak(warmup);
+  } catch { detach(); }
+}
+
+export interface VoiceReply {
+  text: string;
+  lang: ScoobyResolvedLang;
+  english?: string;
+}
+
+function chunksForSpeech(text: string) {
+  // Keep individual utterances short, especially for a multi-item briefing.
+  const chunks: string[] = [];
+  let rest = text.trim();
+  while (rest.length > 155) {
+    const segment = rest.slice(0, 155);
+    const boundary = Math.max(segment.lastIndexOf('. '), segment.lastIndexOf('? '), segment.lastIndexOf('! '));
+    const split = boundary >= 50 ? boundary + 1 : segment.lastIndexOf(' ');
+    if (split <= 0) break;
+    chunks.push(rest.slice(0, split));
+    rest = rest.slice(split).trimStart();
+  }
+  if (rest) chunks.push(rest);
+  return chunks;
+}
+
+export function speakScoobyText(reply: VoiceReply, callbacks: {
+  onFallback: () => void;
+  onEnd: () => void;
+  onError: (reason: string) => void;
+}) {
   stopSpeaking();
-  const { voice, availability } = selectBestVoice(lang);
-  if (lang === 'ml' && !availability.hasMalayalamVoice) {
-    opts?.onMissingVoice?.('ml');
+  if (!isSpeechSynthesisSupported()) return callbacks.onError('unsupported');
+  const synth = window.speechSynthesis;
+  const list = voices();
+  let language = reply.lang;
+  let chunks = chunksForSpeech(reply.text);
+  let index = 0;
+  let useDefault = false;
+  function switchToEnglish() {
+    language = 'en';
+    chunks = chunksForSpeech(reply.english!);
+    callbacks.onFallback();
   }
+  // An empty list can simply mean the OS is still loading voices. Let it try
+  // the requested language before falling back to the matching English reply.
+  if (language === 'ml' && list.length && !chooseVoice(list, 'ml') && reply.english) switchToEnglish();
 
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = lang === 'ml' ? 'ml-IN' : 'en-IN';
-  if (voice) utter.voice = voice;
-  utter.rate = opts?.rate ?? (lang === 'ml' ? 0.96 : 1.03);
-  utter.pitch = opts?.pitch ?? 1.0;
-
-  let finished = false;
-  const finish = () => {
-    if (finished) return;
-    finished = true;
-    opts?.onEnd?.();
-  };
-
-  utter.onstart = () => opts?.onStart?.();
-  utter.onend = finish;
-  utter.onerror = finish;
-
-  // Safety timeout in case a browser silently drops onend
-  const estMs = Math.min(18000, Math.max(3000, text.length * 110));
-  const timer = window.setTimeout(finish, estMs);
-  utter.onend = () => {
-    window.clearTimeout(timer);
-    finish();
-  };
-  utter.onerror = () => {
-    window.clearTimeout(timer);
-    finish();
-  };
-
-  try {
-    window.speechSynthesis.speak(utter);
-  } catch {
-    window.clearTimeout(timer);
-    finish();
-  }
-}
-
-/** Optional Web Audio microphone RMS monitor so SCOOBY's orb reacts to real voice volume. */
-export interface MicMeter {
-  getLevel: () => number;
-  stop: () => void;
-}
-
-export async function startMicLevelMeter(): Promise<MicMeter | null> {
-  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return null;
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) {
-      stream.getTracks().forEach((t) => t.stop());
-      return null;
-    }
-    const ctx = new AudioCtx();
-    const src = ctx.createMediaStreamSource(stream);
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 256;
-    src.connect(analyser);
-    const data = new Uint8Array(analyser.frequencyBinCount);
-    return {
-      getLevel: () => {
-        analyser.getByteFrequencyData(data);
-        let sum = 0;
-        for (let i = 0; i < data.length; i++) sum += data[i];
-        return Math.min(1, (sum / data.length) / 90);
-      },
-      stop: () => {
-        stream.getTracks().forEach((t) => t.stop());
-        void ctx.close().catch(() => {});
-      },
+  function play() {
+    if (index >= chunks.length) return callbacks.onEnd();
+    const voice = useDefault ? undefined : chooseVoice(voices(), language);
+    let started = false;
+    const fail = (reason: string) => {
+      stopSpeaking();
+      if (!started && index === 0 && reason !== 'not-allowed') {
+        if (language === 'ml' && reply.english) {
+          switchToEnglish();
+          return play();
+        }
+        if (!useDefault && voice) {
+          useDefault = true;
+          return play();
+        }
+      }
+      callbacks.onError(reason);
     };
-  } catch {
-    return null;
+    try {
+      const utter = new window.SpeechSynthesisUtterance(chunks[index]);
+      current = utter;
+      if (voice) utter.voice = voice;
+      utter.lang = voice?.lang.replace('_', '-') || (language === 'ml' ? 'ml-IN' : 'en-IN');
+      utter.rate = language === 'ml' ? 0.96 : 1;
+      utter.onstart = () => {
+        if (current !== utter) return;
+        started = true;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          if (current === utter) fail('timeout');
+        }, Math.max(10000, utter.text.length * 200));
+      };
+      utter.onend = () => {
+        if (current !== utter) return;
+        detach();
+        index++;
+        play();
+      };
+      utter.onerror = e => { if (current === utter) fail(e.error); };
+      timer = window.setTimeout(() => {
+        if (current !== utter) return;
+        if (synth.speaking) utter.onstart?.(new Event('start') as SpeechSynthesisEvent);
+        else fail('timeout');
+      }, 4500);
+      if (synth.paused) synth.resume();
+      synth.speak(utter);
+    } catch { fail('synthesis-failed'); }
   }
+  play();
 }

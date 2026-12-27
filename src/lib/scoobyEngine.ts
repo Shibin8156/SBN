@@ -77,7 +77,7 @@ export function hasMalayalamScript(text: string): boolean {
 }
 
 const MANGLISH_HINT_RE =
-  /\b(vellam|kudichu|marunnu|kazhichu|kashu|roopa|rupee|chilavu|chilavayi|cherkku|cherkkanam|cherkkuka|chey|cheyyu|nale|innu|ente|adutha|entha|enthanu|namaskaram|nanni|thura|thurakku|vazhi|veettil|vandi|kaar|caril|petrol|adichu|vedana|thalavedana|pachakari|bhakshanam|cinema|padam|malayalam|aara|nee|njan|undo|malam|poyi|oru|randu|moonu|naalu|anju|vendam|athe|shari|maattuka|ezhuthu|ezhuthuka|note)\b/i;
+  /\b(vellam|kudichu|marunnu|kazhichu|kashu|roopa|chilavu|chilavayi|cherkku|cherkkanam|cherkkuka|chey|cheyyu|nale|naale|innu|ente|adutha|entha|enthanu|ethra|eppo|samayam|kelkkunnundo|namaskaram|nanni|thura|thurakku|vazhi|veettil|vandi|kaar|caril|adichu|vedana|thalavedana|pachakari|bhakshanam|padam|aara|nee|njan|malam|poyi|oru|randu|moonu|naalu|anju|vendam|athe|shari|maattuka|ezhuthu|ezhuthuka)\b/i;
 
 export function detectScoobyLang(text: string, pref: ScoobyLangPref): ScoobyResolvedLang {
   if (pref === 'ml') return 'ml';
@@ -86,11 +86,14 @@ export function detectScoobyLang(text: string, pref: ScoobyLangPref): ScoobyReso
   return 'en';
 }
 
-const WAKE_WORD_PREFIX_RE =
-  /^\s*(?:hey|hi|hello|ok|okay|yo|ഹേയ്|ഹായ്|ഹലോ|ഓക്കേ)?[\s,]*(?:scooby|scuby|skooby|skuby|സ്കൂബി|സ്കൂബീ|സ്കൂബ്യ്|സ്‌കൂബി)[\s,:.!?-]*/i;
+const WAKE_WORD_RE = /(?:s[ck](?:oo|u)\s*b(?:y|ie)|സ്[\u200c\u200d]?ക[ുൂോൊ]ബ(?:ി|ീ|്യ്))(?![\p{L}\p{M}])/iu;
+const WAKE_WORD_PREFIX_RE = new RegExp(
+  '^[\\s,.!?]*(?:hey|hi|hello|ok|okay|yo|ഹേയ്|ഹേ|ഹായ്|ഹലോ|ഓക്കേ)?[\\s,.!?]*' +
+    WAKE_WORD_RE.source + '[\\s,:.!?–—-]*', 'iu'
+);
 
 export function containsWakeWord(text: string): boolean {
-  return /(?:scooby|scuby|skooby|skuby|സ്കൂബി|സ്കൂബീ|സ്കൂബ്യ്|സ്‌കൂബി)/i.test(text);
+  return WAKE_WORD_RE.test(text);
 }
 
 /** Strips a leading wake word like "Hey Scooby, ..." leaving the real command. */
@@ -108,16 +111,17 @@ const NUMBER_WORDS: Array<[RegExp, number]> = [
   [/\b(?:six|aaru|aru)\b|ആറ്|ആറു/i, 6],
   [/\b(?:seven|ezhu)\b|ഏഴ്|ഏഴു/i, 7],
   [/\b(?:eight|ettu)\b|എട്ട്|എട്ടു/i, 8],
+  [/\b(?:nine|onpathu)\b|ഒൻപത്|ഒമ്പത്/i, 9],
   [/\b(?:ten|pathu)\b|പത്ത്|പത്തു/i, 10],
 ];
 
 /** Extracts the first numeric value or English/Malayalam/Manglish number word. */
 export function extractSpokenNumber(text: string): number | null {
-  const cleaned = text.replace(/,/g, '');
+  const cleaned = text.replace(/,/g, '').replace(/[൦-൯]/g, d => String(d.charCodeAt(0) - 0x0d66));
   const digitMatch = cleaned.match(/(\d+(?:\.\d+)?)/);
   if (digitMatch) {
     const n = Number(digitMatch[1]);
-    if (Number.isFinite(n) && n > 0) return n;
+    return Number.isFinite(n) ? n : null;
   }
   for (const [re, val] of NUMBER_WORDS) {
     if (re.test(text)) return val;
@@ -135,7 +139,7 @@ export function addDaysIso(isoDate: string, days: number): string {
 
 /** Parses simple spoken times like "10 am", "7:30 pm", "രാവിലെ 9", "വൈകുന്നേരം 6". */
 export function extractSpokenTime(text: string): string | undefined {
-  const m = text.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\b/i);
+  const m = text.match(/\b(\d{1,2})(?::(\d{2}))?\s*([ap]\.?\s*m)?\b/i);
   if (!m) return undefined;
   let hour = parseInt(m[1], 10);
   const minute = m[2] ? parseInt(m[2], 10) : 0;
@@ -143,13 +147,13 @@ export function extractSpokenTime(text: string): string | undefined {
   const hasTimeContext =
     Boolean(meridiem) ||
     Boolean(m[2]) ||
-    /\b(?:at|@|മണിക്ക്|മണി|രാവിലെ|ഉച്ചയ്ക്ക്|വൈകുന്നേരം|രാത്രി)\b/i.test(text);
+    /(?:\bat\b|@|മണി|രാവിലെ|ഉച്ചയ്ക്ക്|വൈകുന്നേരം|രാത്രി)/i.test(text);
   if (!hasTimeContext || hour > 23 || minute > 59) return undefined;
 
   if (meridiem.startsWith('p') && hour < 12) hour += 12;
   if (meridiem.startsWith('a') && hour === 12) hour = 0;
   if (!meridiem) {
-    if (/(?:വൈകുന്നേരം|രാത്രി|evening|night)/i.test(text) && hour < 12) hour += 12;
+    if (/(?:വൈകുന്നേരം|ഉച്ചയ്ക്ക്|രാത്രി|evening|afternoon|night)/i.test(text) && hour < 12) hour += 12;
   }
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
@@ -268,18 +272,18 @@ const CONFIRM_RULES: Array<{
 ];
 
 const NAV_TARGETS: Array<{ re: RegExp; tab: CalmTabKey; en: string; ml: string; healthMode?: 'wellness' | 'lifecare' }> = [
-  { re: /(?:lifecare|bladder|catheter diary|ലൈഫ് കെയർ|ബ്ലാഡർ)/i, tab: 'health', en: 'LifeCare diary', ml: 'ലൈഫ് കെയർ ഡയറി', healthMode: 'lifecare' },
+  { re: /(?:life\s*care|my condition|bladder|catheter diary|ലൈഫ്\s*കെയർ|ബ്ലാഡർ)/i, tab: 'health', en: 'LifeCare diary', ml: 'ലൈഫ് കെയർ ഡയറി', healthMode: 'lifecare' },
   { re: /(?:home\s*(?:&|and)?\s*car|home\s*(?:&|and)?\s*vehicle|garage|vehicle|appliances?|വീടും\s*കാറും|വണ്ടി|കാർ\s*സെക്ഷൻ|ഗാരേജ്)/i, tab: 'home', en: 'Home & Car', ml: 'ഹോം ആൻഡ് കാർ' },
   { re: /(?:calendar|schedule|കലണ്ടർ)/i, tab: 'calendar', en: 'Calendar', ml: 'കലണ്ടർ' },
   { re: /(?:plans|routine|goals|പ്ലാൻസ്|റൂട്ടീൻ|ലക്ഷ്യങ്ങൾ)/i, tab: 'plans', en: 'Plans & Routine', ml: 'പ്ലാൻസ്' },
   { re: /(?:health|medical|wellness|ആരോഗ്യം|ഹെൽത്ത്)/i, tab: 'health', en: 'Health', ml: 'ഹെൽത്ത്', healthMode: 'wellness' },
-  { re: /(?:money|finance|bills|budget|cards?|മണി|പണം|ഫിനാൻസ്|ബിൽസ്)/i, tab: 'money', en: 'Money', ml: 'മണി' },
+  { re: /(?:money|finance|bills|budget|\bcards?\b|expenses?|മണി|പണം|ഫിനാൻസ്|ബിൽസ്)/i, tab: 'money', en: 'Money', ml: 'മണി' },
   { re: /(?:family|ഫാമിലി|കുടുംബം)/i, tab: 'family', en: 'Family', ml: 'ഫാമിലി' },
-  { re: /(?:reading|books?|learning|flashcards?|റീഡിംഗ്|പുസ്തകം|പഠനം)/i, tab: 'reading', en: 'Reading & Learning', ml: 'റീഡിംഗ്' },
+  { re: /(?:reading|books?|bible|learning|flashcards?|watchlist|റീഡിംഗ്|പുസ്തകം|പഠനം|ബൈബിൾ)/i, tab: 'reading', en: 'Reading & Learning', ml: 'റീഡിംഗ്' },
   { re: /(?:journal|diary|ജേണൽ|ഡയറി)/i, tab: 'journal', en: 'Journal', ml: 'ജേണൽ' },
-  { re: /(?:docs?|documents?|ഡോക്സ്|രേഖകൾ)/i, tab: 'docs', en: 'Documents', ml: 'ഡോക്യുമെന്റ്സ്' },
+  { re: /(?:\b(?:docs?|documents?|files?)\b|ഡോക്സ്|ഡോക്യുമെന്റ്|ഫയൽ|രേഖകൾ)/i, tab: 'docs', en: 'Documents', ml: 'ഡോക്യുമെന്റ്സ്' },
   { re: /(?:notes?|vault|നോട്ട്|നോട്സ്)/i, tab: 'notes', en: 'Notes', ml: 'നോട്ട്സ്' },
-  { re: /(?:today|dashboard|home screen|ടൂഡേ|ഡാഷ്ബോർഡ്|ഹോം)/i, tab: 'today', en: 'Today', ml: 'ടൂഡേ' },
+  { re: /(?:today|dashboard|home screen|tasks?|ടാസ്ക്|ടൂഡേ|ഡാഷ്ബോർഡ്|ഹോം)/i, tab: 'today', en: 'Today', ml: 'ടൂഡേ' },
 ];
 
 export const SCOOBY_VOICE_PROMPTS = [
@@ -288,11 +292,13 @@ export const SCOOBY_VOICE_PROMPTS = [
   { lang: 'en' as const, text: 'Add task call Dr. Rao tomorrow' },
   { lang: 'en' as const, text: 'Catheterisation 350 ml' },
   { lang: 'en' as const, text: 'What is my next reminder?' },
+  { lang: 'en' as const, text: 'What’s on my calendar tomorrow?' },
   { lang: 'ml' as const, text: 'രണ്ട് ഗ്ലാസ് വെള്ളം കുടിച്ചു' },
   { lang: 'ml' as const, text: 'മരുന്ന് കഴിച്ചു' },
   { lang: 'ml' as const, text: 'ഭക്ഷണത്തിന് 300 രൂപ ചെലവായി' },
   { lang: 'ml' as const, text: 'ടാസ്ക് ചേർക്കുക അമ്മയെ വിളിക്കുക' },
   { lang: 'ml' as const, text: 'കലണ്ടർ തുറക്കുക' },
+  { lang: 'ml' as const, text: 'ഇന്ന് എത്ര വെള്ളം കുടിച്ചു?' },
 ];
 
 /** Quick bilingual greeting when SCOOBY activates. */
@@ -309,8 +315,49 @@ export function getScoobyGreeting(lang: ScoobyLangPref, profileName: string): { 
   return {
     lang: 'en',
     text: name
-      ? `Hey ${name}, I'm SCOOBY. Tell me what to log or ask anything.`
-      : `Hey, I'm SCOOBY. Tell me what to log or ask anything.`,
+      ? `Hey ${name}, I'm Scooby. Ask about your day, open a section or log an entry.`
+      : "Hey, I'm Scooby. Ask about your day, open a section or log an entry.",
+  };
+}
+
+const TOMORROW = /(?:\b(?:tomorrow|na?ale)\b|നാളെ|നാളത്തെ)/i;
+const TASK_COMMAND = /(?:^(?:(?:add|create|set|make)(?: a| an)? (?:new )?(?:task|reminder|to[- ]?do)|new task|to[- ]?do|remind me|reminder|task cherkku)\b|ടാസ്ക്\s*ചേർക്ക(?:ുക|ൂ)|ഓർമ്മ?ിപ്പിക്ക(?:ുക|ൂ|ണം))/i;
+
+/** Keep shortcuts and free-form questions on the same spoken response path. */
+function agendaAnswer(
+  text: string, calm: CalmLifeState, today: string, hm: string, lang: ScoobyResolvedLang
+): Pick<ScoobyCommandResult, 'spokenText' | 'displayText' | 'highlights' | 'navigateTo'> | null {
+  const pick = (en: string, ml: string) => lang === 'ml' ? ml : en;
+  const tomorrow = TOMORROW.test(text);
+  const date = tomorrow ? addDaysIso(today, 1) : today;
+  const day = tomorrow ? pick('tomorrow', 'നാളെ') : pick('today', 'ഇന്ന്');
+  const brief = /(?:daily briefing|brief me|my day|day look like|on my plate|what(?:'s| is) on (?:for )?(?:today|tomorrow)|what do i have (?:on )?(?:today|tomorrow)|ഇന്നത്തെ പ്ലാൻ|നാളത്തെ പ്ലാൻ|(?:ഇന്ന്|നാളെ).*(?:എന്തൊക്കെ|എന്തെല്ലാം)|ഇന്നത്തെ കാര്യങ്ങൾ)/i.test(text);
+  const tasksOnly = /(?:\btasks?\b|to[- ]?dos?|priorities|ടാസ്ക്|ചെയ്യാനുള്ള)/i.test(text);
+  const next = /(?:next (?:event|appointment|meeting)|അടുത്ത (?:ഇവന്റ്|പരിപാടി|മീറ്റിംഗ്|അപ്പോയിന്റ്മെന്റ്))/i.test(text);
+  if (!brief && !tasksOnly && !next && !/(?:calendar|schedule|\bevents?\b|meeting|appointment|കലണ്ടർ|പരിപാടി|മീറ്റിംഗ്|ഇവന്റ്|അപ്പോയിന്റ്മെന്റ്)/i.test(text)) return null;
+
+  const events = tasksOnly ? [] : calm.events
+    .filter(e => !e.done && (e.date === date || (next && !tomorrow && e.date > today)) &&
+      (e.date !== today || !e.time || e.time >= hm))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time || 'z').localeCompare(b.time || 'z'))
+    .slice(0, next ? 1 : 3)
+    .map(e => {
+      const when = e.date === today ? pick('Today', 'ഇന്ന്') : e.date === addDaysIso(today, 1) ? pick('Tomorrow', 'നാളെ') : e.date;
+      return `${next ? when + ' ' : ''}${e.time ? formatTimeShort(e.time) : pick('Any time', 'എപ്പോൾ വേണമെങ്കിലും')} · ${e.title}`;
+    });
+  const tasks = next || (!tasksOnly && !brief) ? [] : calm.tasks
+    .filter(t => !t.done && (tomorrow ? t.dueDate === date : !t.dueDate || t.dueDate <= today))
+    .sort((a, b) => Number(b.topThree) - Number(a.topThree) || (a.dueDate || 'z').localeCompare(b.dueDate || 'z'))
+    .map(t => (t.dueDate && t.dueDate < today ? pick('Overdue', 'വൈകിയത്') : t.topThree ? pick('Priority', 'പ്രധാനം') : pick('Task', 'ടാസ്ക്')) + ' · ' + t.title);
+  const highlights = [...events, ...tasks.slice(0, 3)];
+  const heading = next ? pick('Next event', 'അടുത്ത പരിപാടി')
+    : tasksOnly ? pick(`${tasks.length} pending task${tasks.length === 1 ? '' : 's'} for ${day}`, `${day} ${tasks.length} ടാസ്കുകൾ ബാക്കിയുണ്ട്`)
+    : brief ? pick(`Your briefing for ${day}`, `${day} ചെയ്യാനുള്ളത്`)
+    : pick(`Your calendar for ${day}`, `${day} കലണ്ടറിലുള്ളത്`);
+  const displayText = highlights.length || tasksOnly ? heading + '.' : heading + pick('. Nothing scheduled.', '. ഒന്നും ബാക്കിയില്ല.');
+  return {
+    displayText, highlights, navigateTo: tasksOnly || brief ? 'today' : 'calendar',
+    spokenText: [displayText, ...highlights.map(line => line.replace(' · ', ', ') + '.')].join(' '),
   };
 }
 
@@ -326,16 +373,19 @@ export function interpretScoobyCommand(
   nowHm: string,
   langPref: ScoobyLangPref = 'auto'
 ): ScoobyCommandResult {
-  const stripped = stripWakeWord(rawInput).trim();
-  const text = stripped || rawInput.trim();
-  const lang = detectScoobyLang(text, langPref);
+  const stripped = stripWakeWord(rawInput).replace(/’/g, "'").replace(/\s+/g, ' ');
+  const text = stripped
+    .replace(/^(?:please[,\s]+)?(?:(?:could|would|can) you[,\s]+)?(?:please[,\s]+)?(?=add|set|record|log|open|show|go to|take me|tell me|remind|give me|brief me|save|create|schedule|undo|read|switch|navigate)/i, '')
+    .replace(/[,\s]+please[.?!]*$/i, '')
+    .replace(/[.!]+$/, '').trim();
+  const lang = detectScoobyLang(text || rawInput, langPref);
   const lower = text.toLowerCase();
   const resId = uid('scooby');
 
   const pick = (en: string, ml: string) => (lang === 'ml' ? ml : en);
 
   if (!text) {
-    const g = getScoobyGreeting(langPref, calm.profileName);
+    const g = getScoobyGreeting(lang, calm.profileName);
     return {
       id: resId,
       lang: g.lang,
@@ -357,6 +407,18 @@ export function interpretScoobyCommand(
   }
 
   // 2. Identity / greeting / thanks
+  if (/(?:can you hear me|are you (?:there|listening)|do you hear me|mic(?:rophone)? (?:test|check)|കേൾക്കുന്നുണ്ടോ|കേൾക്കാമോ|കേൾക്കുന്നില്ലേ|kelkkunnundo)/i.test(text)) {
+    const msg = pick("I'm here. I got your message. Try asking, what's on my calendar?", 'ഞാൻ ഇവിടെയുണ്ട്. നിങ്ങളുടെ സന്ദേശം കിട്ടി. ഇന്നത്തെ പരിപാടികൾ ചോദിച്ചുനോക്കൂ.');
+    return { id: resId, lang, kind: 'greeting', spokenText: msg, displayText: msg };
+  }
+  if (/^(?:how are you|how's it going|what's up|സുഖമാണോ|എന്തുണ്ട്|എന്തൊക്കെയുണ്ട്)/i.test(text)) {
+    const msg = pick("I'm ready to help. Say 'brief me' for a quick update.", 'ഞാൻ തയ്യാറാണ്. ഇന്നത്തെ കാര്യങ്ങൾ ചോദിച്ചുനോക്കൂ.');
+    return { id: resId, lang, kind: 'greeting', spokenText: msg, displayText: msg };
+  }
+  if (/(?:speak|understand|talk in).*(?:malayalam|english)|മലയാളം (?:സംസാരിക്ക|അറിയ|മനസ്സിലാ)/i.test(text)) {
+    const msg = pick("I understand English and Malayalam. Choose the language you're speaking for best results.", 'എനിക്ക് മലയാളവും ഇംഗ്ലീഷും മനസ്സിലാകും. സംസാരിക്കുന്ന ഭാഷ തിരഞ്ഞെടുക്കൂ.');
+    return { id: resId, lang, kind: 'answer', spokenText: msg, displayText: msg };
+  }
   if (/^(?:hi|hello|hey|good morning|good afternoon|good evening|namaskaram|നമസ്കാരം|ഹായ്|ഹലോ|സലാം)/i.test(text) && text.length < 32) {
     const msg = pick(
       `Hey ${calm.profileName.split(' ')[0] || 'friend'}! I'm SCOOBY, your voice assistant. Tell me what to log, open, or check.`,
@@ -408,10 +470,9 @@ export function interpretScoobyCommand(
   }
 
   // 4. Direct Voice Navigation ("Open calendar", "കലണ്ടർ തുറക്കുക")
-  const isNavIntent =
-    /(?:^(?:open|go to|show|take me to|switch to|navigate to)\b|(?:തുറക്കുക|തുറക്കൂ|കാണിക്കുക|പോകാം|open|thurakku|thura)$)/i.test(text) ||
-    /(?:open|go to|switch to|തുറക്കുക|തുറക്കൂ|thurakku)/i.test(lower);
-  if (isNavIntent && !/(?:expense|recent expense|spent|bills|learning|watchlist|notes about|reminder|bowel|ചെലവ്|ടാസ്ക്|മരുന്ന്|വെള്ളം|കാർ\s*(?:പെട്രോൾ|ഫ്യൂവൽ|റിപ്പയർ))/i.test(lower)) {
+  const isNavIntent = /^(?:open|go to|take me to|switch to|navigate to)\b|(?:തുറക്ക|തുറന്നു\s*തര|ഓപ്പൺ|ഓപ്പൻ|പോകാം|\bopen\b|\bthurakku\b|\bthura\b)/i.test(text);
+  const showSection = /^(?:show(?: me)? (?:my )?(?:calendar|family|health|today|money|docs|reading|life\s*care|journal)|.*കാണിക്കുക)\??$/i.test(text);
+  if ((isNavIntent || showSection) && !TASK_COMMAND.test(text) && !/^(?:save|add|note|journal|don'?t|do not)\b/i.test(text)) {
     for (const target of NAV_TARGETS) {
       if (target.re.test(text)) {
         const msg = pick(`Opening ${target.en}.`, `${target.ml} തുറക്കുന്നു.`);
@@ -441,15 +502,52 @@ export function interpretScoobyCommand(
 
   // 5. Informational Questions (check before mutating commands!)
   const isQuestion =
-    /^(?:what|when|how much|how many|show my|summarise|summarize|list my|tell me|where)\b/i.test(text) ||
-    /(?:\?|എന്താണ്|എന്താ|എപ്പോഴാണ്|എപ്പോ|എത്ര|കാണിക്കൂ|സംഗ്രഹം|entha|enthanu|eppo|ethra)/i.test(text);
+    /^(?:what|when|how|why|where|which|can|could|have|did|do|does|is|was|should|are|will|show|read|summari[sz]e|list|tell me|give me|check|any|my next|next|pending|daily briefing|brief me|my day|plan my day|top priorities|water intake|today's|tomorrow's)\b/i.test(text) ||
+    /(?:എന്താ|എന്തൊക്കെ|എന്തെല്ലാം|എപ്പോ|എത്ര|കാണിക്കൂ|സംഗ്രഹം|ഉണ്ടോ|കഴിച്ചോ|എടുത്തോ|കുടിച്ചോ|അടുത്ത |ഇന്നത്തെ പ്ലാൻ|നാളത്തെ പ്ലാൻ|ഇന്നത്തെ കാര്യങ്ങൾ|ഇന്ന് ഏത് ദിവസം|\b(?:entha|enthanu|eppo|ethra|adutha)\b)/i.test(text) ||
+    (text.includes('?') && !/^(?:log|record|add|save|set|remind|create|schedule)\b/i.test(text));
   if (isQuestion) {
+    const answer = (msg: string, navigateTo?: CalmTabKey): ScoobyCommandResult =>
+      ({ id: resId, lang, kind: 'answer', spokenText: msg, displayText: msg, navigateTo });
+    if (/^(?:(?:tell me )?(?:what(?:'s| is)? (?:the )?|the )?(?:current )?time(?: is it)?(?: now)?|(?:ഇപ്പോൾ |ഇപ്പൊ |ippo )?(?:സമയം എത്ര|എത്ര മണി|samayam ethra|ethra mani))\??$/i.test(text)) {
+      return answer(pick(`It's ${formatTimeShort(nowHm)}.`, `ഇപ്പോൾ സമയം ${formatTimeShort(nowHm)} ആണ്.`));
+    }
+    if (/(?:what(?:'s| is) (?:today's date|the date)|what (?:day|date) is (?:it|today)|ഇന്ന് (?:ഏത് ദിവസം|എത്രാം തീയതി))/i.test(text)) {
+      const date = new Date(todayIso + 'T12:00:00').toLocaleDateString(lang === 'ml' ? 'ml-IN' : 'en-IN', { dateStyle: 'full' });
+      return answer(pick(`Today is ${date}.`, `ഇന്ന് ${date}.`));
+    }
+    const agenda = agendaAnswer(text, calm, todayIso, nowHm, lang);
+    if (agenda) return { ...agenda, id: resId, lang, kind: 'answer' };
+    if (/(?:\b(?:water|hydration|vellam)\b|വെള്ളം)/i.test(text) && !/(?:bill|ബിൽ|reminder)/i.test(text)) {
+      const { waterGlasses: count, waterGoalGlasses: goal } = calm;
+      return answer(pick(`You've logged ${count} of ${goal} glasses of water today.`, `ഇന്ന് ${goal} ഗ്ലാസിൽ ${count} ഗ്ലാസ് വെള്ളം രേഖപ്പെടുത്തിയിട്ടുണ്ട്.`), 'health');
+    }
+    if (/(?:\b(?:medicine|medication|pill|dose|meds|tablet|marunnu)\b|മരുന്ന്|ഗുളിക)/i.test(text) &&
+        /(?:\b(?:did|have) i\b|കഴിച്ചോ|എടുത്തോ)/i.test(text)) {
+      const doses = lifecare.data.me.dose.filter(d => d.when?.startsWith(todayIso))
+        .sort((a, b) => b.when.localeCompare(a.when));
+      const latest = doses[0];
+      return answer(latest
+        ? pick(`The latest dose logged today in LifeCare was ${latest.name} at ${formatTimeShort(latest.when.slice(11, 16))}.`,
+               `ഇന്ന് ലൈഫ് കെയറിൽ ഒടുവിൽ രേഖപ്പെടുത്തിയ മരുന്ന് ${latest.name}, സമയം ${formatTimeShort(latest.when.slice(11, 16))}.`)
+        : pick("I don't see a dose logged today in LifeCare.", 'ഇന്ന് ലൈഫ് കെയറിൽ മരുന്ന് കഴിച്ചതായി രേഖപ്പെടുത്തിയിട്ടില്ല.'), 'health');
+    }
+    if (/(?:\b(?:spend|spent|expenses?|receipts?|chilavu)\b|ചെലവ|ചിലവ)/i.test(text) && /(?:\b(?:today|innu)\b|ഇന്ന്|ഇന്നത്തെ)/i.test(text)) {
+      const total = calm.receipts.filter(r => r.date === todayIso).reduce((sum, r) => sum + r.amount, 0);
+      return answer(pick(`Today's recorded expenses total ${total.toFixed(2)}.`, `ഇന്ന് ആകെ ${total.toFixed(2)} ചെലവ് രേഖപ്പെടുത്തിയിട്ടുണ്ട്.`), 'money');
+    }
     // Handle Malayalam question mapping cleanly into calmTools
     let mappedQuery = text;
-    if (/(?:അടുത്ത റിമൈൻഡർ|adutha reminder|അടുത്ത കാര്യം|adutha karyam)/i.test(text)) mappedQuery = 'What is my next reminder?';
-    else if (/(?:ടാസ്ക്|ബാക്കി ടാസ്ക്|pending task|task)/i.test(text)) mappedQuery = 'What tasks are pending today?';
-    else if (/(?:മലം|bowel|മലവിസർജനം)/i.test(text)) mappedQuery = 'When did I last record my bowel movement?';
-    else if (/(?:അടുത്ത മരുന്ന്|മരുന്ന് എപ്പോ|next medicine|marunnu eppo)/i.test(text)) mappedQuery = 'When is my next medicine?';
+    if (/(?:next reminder|next activity|what(?:'s| is)? next|അടുത്ത റിമൈൻഡർ|adutha reminder|അടുത്ത കാര്യം|adutha karyam)/i.test(text)) {
+      const [hour, minute] = nowHm.split(':').map(Number);
+      const upcoming = (calm.routineItems || []).filter(item => item.time >= nowHm);
+      const next = getNextRoutineSuggestion(upcoming, hour * 60 + minute);
+      return answer(next
+        ? pick(`Your next routine reminder is ${next.title} at ${formatTimeShort(next.time)}.`,
+               `അടുത്ത റിമൈൻഡർ ${next.title}, സമയം ${formatTimeShort(next.time)}.`)
+        : pick('No upcoming routine reminders today.', 'ഇന്ന് ഇനി റൂട്ടീൻ റിമൈൻഡറുകൾ ഇല്ല.'), 'plans');
+    }
+    if (/(?:മലം|bowel|മലവിസർജനം)/i.test(text)) mappedQuery = 'When did I last record my bowel movement?';
+    else if (/(?:മരുന്ന്|ഗുളിക|next medicine|marunnu)/i.test(text)) mappedQuery = 'When is my next medicine?';
     else if (/(?:ബിൽ|എത്ര അടക്കണം|അടക്കാനുള്ള|ethra adakkanam|bill)/i.test(text)) mappedQuery = 'How much do I need to pay this month?';
     else if (/(?:ചെലവ്|ചെലവുകൾ|chilavu|expense)/i.test(text)) mappedQuery = 'Show my recent expenses.';
     else if (/(?:ഡോക്ടർ|ആരോഗ്യ സംഗ്രഹം|summary|സംഗ്രഹം)/i.test(text)) mappedQuery = 'Summarise my health records for the doctor.';
@@ -458,6 +556,13 @@ export function interpretScoobyCommand(
     else if (/(?:നോട്ട്|കുറിപ്പ്|note)/i.test(text)) mappedQuery = `What did I write in my notes?`;
 
     const ans = answerLocalAssistant(mappedQuery, calm, lifecare, todayIso);
+    if (!ans.navigateTo && !ans.confirmation) {
+      const msg = pick(
+        "I can help with information saved in this app. Try asking for your daily briefing or your next reminder.",
+        'ഈ ആപ്പിൽ സൂക്ഷിച്ച വിവരങ്ങൾ എനിക്ക് പരിശോധിക്കാം. ഇന്നത്തെ പരിപാടികളോ അടുത്ത റിമൈൻഡറോ ചോദിച്ചുനോക്കൂ.'
+      );
+      return { ...answer(msg), kind: 'help' };
+    }
     const spokenMl = buildMalayalamAnswer(mappedQuery, calm, lifecare, todayIso, ans.text);
     const reply = lang === 'ml' ? spokenMl : ans.text;
     return {
@@ -471,8 +576,17 @@ export function interpretScoobyCommand(
     };
   }
 
+  // A reminder, dictated note or expense mentioning water/medicine isn't a health log.
+  const isTask = TASK_COMMAND.test(text);
+  const isNote = /(?:^(?:save|add)(?: a)? note\b|^voice note\b|^note\b|take a note|നോട്ട്|കുറിപ്പ്|എഴുതുക|ezhuthu)/i.test(text);
+  const isJournal = /(?:^journal\b|write in journal|diary entry|ജേണൽ|ഡയറിയിൽ എഴുതുക)/i.test(text);
+  const isEvent = /(?:\bschedule\b|\bappointment\b|\bevent\b|ഇവന്റ്|അപ്പോയിന്റ്മെന്റ്|പരിപാടി)/i.test(text);
+  const isExpense = /(?:\b(?:spent|paid|expense|bought|chilavu|chilavayi)\b|ചെലവായി|ചെലവ്|കൊടുത്തു|വാങ്ങി)/i.test(text);
+  const isLog = !isTask && !isNote && !isJournal && !isEvent;
+  const isHealthLog = isLog && !isExpense && !/(?:\b(?:no|not|never|haven'?t|didn'?t|don'?t|won'?t|will|should|need to|going to)\b|വേണ്ട|ഇല്ല|കഴിച്ചില്ല|കുടിച്ചില്ല|കഴിക്കണം|കുടിക്കണം)/i.test(text);
+
   // 6. Catheterisation / Urine Output (LifeCare)
-  if (/(?:catheteri[sz]ation|catheter|\bcath\b|\burine\b|void(?:ed)?|കത്തീറ്റർ|കത്തീറ്ററൈസേഷൻ|മൂത്രം)/i.test(text)) {
+  if (isHealthLog && /(?:catheteri[sz]ation|catheter|\bcath\b|\burine\b|\bvoid(?:ed)?\b|കത്തീറ്റർ|കത്തീറ്ററൈസേഷൻ|മൂത്രം)/i.test(text)) {
     const mlVal = extractSpokenNumber(text);
     if (mlVal && mlVal >= 20 && mlVal <= 2000) {
       const vol = Math.round(mlVal);
@@ -524,7 +638,7 @@ export function interpretScoobyCommand(
   }
 
   // 7. Leak Event (LifeCare)
-  if (/(?:\bleak(?:age|ed)?\b|ലീക്ക്|ലീക്കേജ്)/i.test(text)) {
+  if (isHealthLog && /(?:\bleak(?:age|ed)?\b|ലീക്ക്|ലീക്കേജ്)/i.test(text)) {
     const level: 'Few drops' | 'Moderate' | 'Heavy' =
       /(?:heavy|lot|കനത്ത|കൂടുതൽ)/i.test(text)
         ? 'Heavy'
@@ -569,7 +683,7 @@ export function interpretScoobyCommand(
   }
 
   // 8. Bowel Movement (LifeCare)
-  if (/(?:\bbowel\b|\bstool\b|\bpoop\b|മലം|മലവിസർജനം|ടോയ്ലറ്റ് പോയി)/i.test(text)) {
+  if (isHealthLog && /(?:\bbowel\b|\bstool\b|\bpoop\b|മലം|മലവിസർജനം|ടോയ്ലറ്റ് പോയി)/i.test(text)) {
     const created = new Date().toISOString();
     const when = nowWhen(todayIso, nowHm);
     return {
@@ -608,11 +722,16 @@ export function interpretScoobyCommand(
   }
 
   // 9. Water / Hydration (Calm + LifeCare synced!)
-  if (/(?:\bwater\b|\bhydration\b|\bdrank\b|\bvellam\b|വെള്ളം|ജലം|കുടിച്ചു)/i.test(text)) {
+  if (isHealthLog && /(?:\b(?:water|hydration|vellam)\b|വെള്ളം|ജലം)/i.test(text) &&
+      /(?:\b(?:drank|had|log|add|record|glass(?:es)?|kudichu|lit(?:er|re)s?)\b|\d\s*ml|കുടിച്ചു|ഗ്ലാസ്|മില്ലി|ലിറ്റർ|ചേർക്ക|രേഖപ്പെടു)/i.test(text)) {
     const rawNum = extractSpokenNumber(text) ?? 1;
-    const isMlUnit = /(?:ml|മില്ലി)/i.test(text);
+    const isMlUnit = /(?:ml\b|millilit(?:er|re)s?|മില്ലി)/i.test(text);
     const isLitreUnit = /(?:litre|liter|\bl\b|ലിറ്റർ)/i.test(text);
     const ml = isMlUnit ? Math.round(rawNum) : isLitreUnit ? Math.round(rawNum * 1000) : Math.round(rawNum * 250);
+    if (ml <= 0 || ml > 5000) {
+      const msg = pick('Please repeat the amount in glasses or millilitres. Nothing was saved.', 'ഗ്ലാസിലോ മില്ലിലിറ്ററിലോ അളവ് വീണ്ടും പറയൂ. ഒന്നും രേഖപ്പെടുത്തിയിട്ടില്ല.');
+      return { id: resId, lang, kind: 'help', spokenText: msg, displayText: msg };
+    }
     const glasses = Math.max(1, Math.round(ml / 250));
     const created = new Date().toISOString();
     const when = nowWhen(todayIso, nowHm);
@@ -671,12 +790,17 @@ export function interpretScoobyCommand(
   }
 
   // 10. Medicine Taken (Calm + LifeCare dose)
-  if (/(?:\bmedicine\b|\bmedication\b|\bpill\b|\btablet\b|\bdose\b|\bmarunnu\b|മരുന്ന്|ഗുളിക|കഴിച്ചു)/i.test(text)) {
+  if (isHealthLog && /(?:\b(?:medicines?|medications?|pills?|tablets?|dose|meds|marunnu)\b|മരുന്ന്|ഗുളിക)/i.test(text) &&
+      /(?:\b(?:took|taken|had|kazhichu)\b|കഴിച്ചു|എടുത്തു)/i.test(text)) {
     const meds = calm.medications || [];
-    const matched =
-      meds.find((m) => lower.includes(m.name.toLowerCase())) ||
-      meds.find((m) => m.status === 'pending') ||
-      meds[0];
+    const named = meds.filter(m => m.name && lower.includes(m.name.toLowerCase()));
+    const pending = meds.filter(m => m.status === 'pending');
+    const matched = named.length === 1 ? named[0] : !named.length && pending.length === 1 ? pending[0] : undefined;
+    if (meds.length && (!matched || matched.status !== 'pending')) {
+      const msg = pick("I couldn't identify one pending medicine. Please check the entry in Health. Nothing was saved.",
+        'ഏത് മരുന്നാണെന്ന് ഉറപ്പാക്കാനായില്ല. ഹെൽത്തിൽ പരിശോധിക്കൂ. ഒന്നും രേഖപ്പെടുത്തിയിട്ടില്ല.');
+      return { id: resId, lang, kind: 'help', navigateTo: 'health', spokenText: msg, displayText: msg };
+    }
     const medName = matched?.name || 'Daily medicine';
     const medDosage = matched?.dosage || '';
     const created = new Date().toISOString();
@@ -729,7 +853,7 @@ export function interpretScoobyCommand(
   }
 
   // 11. Vehicle fuel / repair expense (check before general expense!)
-  if (/(?:fuel|petrol|diesel|car repair|tyre|service|oil change|പെട്രോൾ|ഡീസൽ|കാറിൽ|വണ്ടി|കാർ റിപ്പയർ)/i.test(text)) {
+  if (isLog && /(?:fuel|petrol|diesel|car repair|tyre|service|oil change|പെട്രോൾ|ഡീസൽ|കാറിൽ|വണ്ടി|കാർ റിപ്പയർ)/i.test(text)) {
     const amount = extractSpokenNumber(text);
     if (amount && amount > 0) {
       const isRepair = /(?:repair|brake|tyre|service|oil|റിപ്പയർ|സർവീസ്|ടയർ)/i.test(text);
@@ -784,7 +908,7 @@ export function interpretScoobyCommand(
   const bpMatch = text.match(/(?:bp|blood pressure|ബിപി|രക്തസമ്മർദ്ദം)\D{0,10}(\d{2,3})\s*(?:\/|over|by)\s*(\d{2,3})/i);
   const tempMatch = text.match(/(?:temp(?:erature)?|fever|പനി|ചൂട്|താപനില)\D{0,10}(\d{2}(?:\.\d)?)/i);
   const painMatch = text.match(/(?:pain|വേദന)\D{0,10}(\d{1,2})/i);
-  if (bpMatch || tempMatch || painMatch || /(?:headache|തലവേദന|acidity|അസിഡിറ്റി)/i.test(text)) {
+  if (isHealthLog && (bpMatch || tempMatch || painMatch || /(?:headache|തലവേദന|acidity|അസിഡിറ്റി)/i.test(text))) {
     const entry: HealthVitalEntry = {
       id: uid('vit'),
       date: todayIso,
@@ -829,7 +953,7 @@ export function interpretScoobyCommand(
   }
 
   // 13. Finance Expense / Receipt
-  if (/(?:\bspent\b|\bpaid\b|\bexpense\b|\bbought\b|\bchilavu\b|\bchilavayi\b|ചെലവായി|ചെലവ്|കൊടുത്തു|വാങ്ങി)/i.test(text)) {
+  if (isLog && isExpense) {
     const amount = extractSpokenNumber(text);
     if (amount && amount > 0 && amount <= 10000000) {
       const category = inferExpenseCategory(text);
@@ -878,13 +1002,13 @@ export function interpretScoobyCommand(
   }
 
   // 14. Calendar Event ("Schedule doctor tomorrow at 10 am", "നാളെ ഡോക്ടറെ കാണാൻ ഇവന്റ് ചേർക്കുക")
-  if (/(?:\bschedule\b|\bappointment\b|\badd event\b|\bnew event\b|\bevent\b|ഇവന്റ്|അപ്പോയിന്റ്മെന്റ്|പരിപാടി)/i.test(text)) {
-    const isTomorrow = /(?:\btomorrow\b|\bnale\b|നാളെ)/i.test(text);
+  if (isEvent && !isTask && !isNote && !isJournal) {
+    const isTomorrow = TOMORROW.test(text);
     const date = isTomorrow ? addDaysIso(todayIso, 1) : todayIso;
     const time = extractSpokenTime(text) || '10:00';
     const title =
       cleanRemainder(text, [
-        /(?:schedule|add event|new event|create event|event|appointment|for|on|at|tomorrow|today|am|pm|ഇവന്റ്|അപ്പോയിന്റ്മെന്റ്|ചേർക്കുക|ചേർക്കൂ|നാളെ|ഇന്ന്|പരിപാടി)/gi,
+        /(?:\b(?:schedule|(?:add|create|new)(?: an?)? event|event|appointment|for|on|at|tomorrow|today|na?ale|[ap]\.?\s*m)\b|ഇവന്റ്|അപ്പോയിന്റ്മെന്റ്|ചേർക്കുക|ചേർക്കൂ|നാളെ|ഇന്ന്|പരിപാടി|മണിക്ക്|രാവിലെ|വൈകുന്നേരം)/gi,
         /\b\d{1,2}(?::\d{2})?\b/g,
       ]) || 'New event';
     const cleanTitle = title.charAt(0).toUpperCase() + title.slice(1);
@@ -899,7 +1023,7 @@ export function interpretScoobyCommand(
       kind: 'event',
       navigateTo: 'calendar',
       spokenText: pick(
-        `Scheduled "${cleanTitle}" on ${isTomorrow ? 'tomorrow' : 'today'} at ${formatTimeShort(time)}.`,
+        `Scheduled "${cleanTitle}" ${isTomorrow ? 'tomorrow' : 'today'} at ${formatTimeShort(time)}.`,
         `${isTomorrow ? 'നാളെ' : 'ഇന്ന്'} ${formatTimeShort(time)}-ന് "${cleanTitle}" കലണ്ടറിൽ ചേർത്തു.`
       ),
       displayText: pick(
@@ -927,7 +1051,7 @@ export function interpretScoobyCommand(
   }
 
   // 15. Watchlist / Movies ("Add movie Drishyam", "സിനിമ ചേർക്കുക ദൃശ്യം")
-  if (/(?:watchlist|add movie|add series|movie|സിനിമ|സീരീസ്)/i.test(text)) {
+  if (isLog && /(?:watchlist|add movie|add series|movie|സിനിമ|സീരീസ്)/i.test(text)) {
     const title = cleanRemainder(text, [
       /(?:add|to my|to|watchlist|movie|series|film|സിനിമ|സീരീസ്|ചേർക്കുക|ചേർക്കൂ|വാച്ച്\s*ലിസ്റ്റ്)/gi,
     ]);
@@ -960,7 +1084,7 @@ export function interpretScoobyCommand(
   }
 
   // 16. Home Idea / Household Purchase
-  if (/(?:home idea|home purchase|for home|വീട്ടിലേക്ക്|ഹോം ഐഡിയ)/i.test(text)) {
+  if (isLog && /(?:home idea|home purchase|for home|വീട്ടിലേക്ക്|ഹോം ഐഡിയ)/i.test(text)) {
     const isPurchase = /(?:buy|purchase|വാങ്ങണം|വാങ്ങുക)/i.test(text);
     const title = cleanRemainder(text, [
       /(?:add|home idea|home purchase|for home|idea|buy|purchase|വീട്ടിലേക്ക്|ഹോം ഐഡിയ|വാങ്ങണം|ചേർക്കുക)/gi,
@@ -996,7 +1120,7 @@ export function interpretScoobyCommand(
   }
 
   // 17. Journal Entry
-  if (/(?:^journal\b|write in journal|diary entry|ജേണൽ|ഡയറിയിൽ എഴുതുക)/i.test(text)) {
+  if (isJournal && !isTask) {
     const body = cleanRemainder(text, [
       /(?:write in journal|journal entry|journal|diary entry|ജേണൽ|ഡയറിയിൽ എഴുതുക|എഴുതുക)/gi,
     ]);
@@ -1037,9 +1161,9 @@ export function interpretScoobyCommand(
   }
 
   // 18. Vault Note / Voice Note
-  if (/(?:^save note\b|^add note\b|^voice note\b|^note\b|take a note|നോട്ട്|കുറിപ്പ്|എഴുതുക|ezhuthu)/i.test(text)) {
+  if (isNote && !isTask) {
     const body = cleanRemainder(text, [
-      /(?:save note|add note|voice note|take a note|note|നോട്ട്|കുറിപ്പ്|എഴുതുക|ചേർക്കുക|സേവ് ചെയ്യുക|ezhuthu)/gi,
+      /(?:^(?:(?:save|add|take)(?: a)? |voice )?note\b|നോട്ട്|കുറിപ്പ്|എഴുതുക|ചേർക്കുക|സേവ് ചെയ്യുക|ezhuthu)/gi,
     ]);
     if (body.length >= 2) {
       const noteItem: VaultNote = {
@@ -1078,10 +1202,12 @@ export function interpretScoobyCommand(
   }
 
   // 19. Task / Reminder ("Add task...", "Remind me to...", "ടാസ്ക് ചേർക്കുക...")
-  if (/(?:add task|new task|todo|remind me to|reminder|task cherkku|ടാസ്ക്|ഓർമ്മിപ്പിക്കുക|ഓർമിപ്പിക്കുക)/i.test(text)) {
-    const isTomorrow = /(?:\btomorrow\b|\bnale\b|നാളെ)/i.test(text);
+  if (isTask) {
+    const isTomorrow = TOMORROW.test(text);
     const title = cleanRemainder(text, [
-      /(?:add task|new task|create task|todo|remind me to|set reminder|reminder|task cherkku|task|cherkku|tomorrow|today|ടാസ്ക്|ചേർക്കുക|ചേർക്കൂ|ഓർമ്മിപ്പിക്കുക|ഓർമിപ്പിക്കുക|നാളെ|ഇന്ന്)/gi,
+      TASK_COMMAND,
+      /(?:\b(?:tomorrow|today|na?ale)\b|ടാസ്ക്|ചേർക്കുക|ചേർക്കൂ|ഓർമ്മ?ിപ്പിക്കുക|ഓർമ്മ?ിപ്പിക്കൂ|നാളെ|ഇന്ന്)/gi,
+      /^\s*(?:to|for)\s+/i,
     ]);
     if (title.length >= 2) {
       const cleanTitle = title.charAt(0).toUpperCase() + title.slice(1);
@@ -1145,8 +1271,8 @@ export function interpretScoobyCommand(
   }
 
   const gentle = pick(
-    `I didn't quite catch where to put "${text}". Try saying "Add task ...", "Spent ... on ...", "Drank 2 glasses of water", or "Open Calendar".`,
-    `"${text}" എവിടെ ചേർക്കണം എന്ന് എനിക്ക് മനസ്സിലായില്ല. "രണ്ട് ഗ്ലാസ് വെള്ളം കുടിച്ചു", "മരുന്ന് കഴിച്ചു", "ഭക്ഷണത്തിന് 200 രൂപ ചെലവായി", അല്ലെങ്കിൽ "കലണ്ടർ തുറക്കുക" എന്ന് പറയൂ.`
+    `I didn't understand that. Try saying "Brief me", "Add a task" or "Open Calendar".`,
+    `അത് മനസ്സിലായില്ല. "ഇന്നത്തെ കാര്യങ്ങൾ" അല്ലെങ്കിൽ "കലണ്ടർ തുറക്കൂ" എന്ന് പറയൂ.`
   );
   return {
     id: resId,
@@ -1165,13 +1291,6 @@ function buildMalayalamAnswer(
   englishFallback: string
 ): string {
   const lower = mappedQuery.toLowerCase();
-  if (lower.includes('next reminder')) {
-    const now = new Date();
-    const next = getNextRoutineSuggestion(calm.routineItems || [], now.getHours() * 60 + now.getMinutes());
-    return next
-      ? `നിങ്ങളുടെ അടുത്ത റൂട്ടീൻ "${next.title}" ആണ്, സമയം ${next.time}.`
-      : 'ഇന്നത്തെ എല്ലാ റൂട്ടീൻ റിമൈൻഡറുകളും കഴിഞ്ഞിരിക്കുന്നു.';
-  }
   if (lower.includes('pending') || lower.includes('task')) {
     const pending = calm.tasks.filter((t) => !t.done);
     return pending.length > 0
