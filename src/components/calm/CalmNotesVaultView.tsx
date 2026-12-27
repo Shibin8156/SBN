@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  Download,
+  Download, Feather, Lightbulb, ShoppingBag, Bell, Layers, PenLine, Sparkles,
   Lock,
   Mic,
   MicOff,
@@ -12,7 +12,8 @@ import {
   Upload,
 } from 'lucide-react';
 import type { CalmLifeState, VaultNote, VaultNoteType } from '../../lib/calmLifeTypes';
-import { CalmCard, CalmSectionHeader } from './CalmPrimitives';
+import './Notes.css';
+import { CalmCard } from './CalmPrimitives';
 
 const NOTE_TYPES: VaultNoteType[] = [
   'Quick note',
@@ -48,6 +49,8 @@ export function CalmNotesVaultView({
   onChange: (updater: (prev: CalmLifeState) => CalmLifeState) => void;
 }) {
   const notes = calm.notesVault || [];
+  const [group,setGroup] = useState('All');
+  const [language,setLanguage] = useState('en-IN');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('All');
   const [tagFilter, setTagFilter] = useState<string>('All');
@@ -80,6 +83,7 @@ export function CalmNotesVaultView({
     return [...notes]
       .sort((a, b) => (a.pinned === b.pinned ? b.createdAt.localeCompare(a.createdAt) : a.pinned ? -1 : 1))
       .filter((n) => {
+        if (group==='Pinned' && !n.pinned || group==='Locked' && !n.locked || group==='Dates' && !n.reminderDate) return false;
         if (typeFilter !== 'All' && n.type !== typeFilter) return false;
         if (tagFilter !== 'All' && !n.tags.includes(tagFilter)) return false;
         if (!q) return true;
@@ -88,7 +92,7 @@ export function CalmNotesVaultView({
         }`.toLowerCase();
         return searchable.includes(q);
       });
-  }, [notes, search, typeFilter, tagFilter, unlockedIds]);
+  }, [notes, group, search, typeFilter, tagFilter, unlockedIds]);
 
   const toggleVoiceDictation = () => {
     if (listening && recRef.current) {
@@ -107,7 +111,7 @@ export function CalmNotesVaultView({
     }
     try {
       const rec = new SpeechRec();
-      rec.lang = 'en-US';
+      rec.lang = language;
       rec.interimResults = false;
       rec.continuous = false;
       rec.onresult = (ev) => {
@@ -154,7 +158,7 @@ export function CalmNotesVaultView({
       createdAt: new Date().toISOString().slice(0, 10),
     };
     onChange((prev) => ({ ...prev, notesVault: [note, ...(prev.notesVault || [])] }));
-    setTitle('');
+    setGroup('All'); setSearch(''); setTypeFilter('All'); setTagFilter('All'); setTitle('');
     setBody('');
     setTagsRaw('');
     setReminderDate('');
@@ -193,45 +197,30 @@ export function CalmNotesVaultView({
     }
   };
 
+  function compose(type:VaultNoteType){
+    setNoteType(type); setShowAdd(true);
+    requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('.ink form input')?.focus());
+  }
+  React.useEffect(()=>{
+    if(showAdd) return ()=>{
+      const rec=recRef.current;
+      if(rec){rec.onresult=rec.onerror=rec.onend=null;try{rec.stop()}catch{}}
+    };
+    setListening(false);
+  },[showAdd]);
   return (
-    <div className="space-y-6">
-      <CalmSectionHeader
-        title="Notes & Memory"
-        subtitle="12 note types, pinning, tags, reminders, private lock, free browser voice-to-text, and JSON backup/restore."
-        right={
-          <div className="flex items-center gap-2 flex-wrap">
-            <input
-              ref={restoreInputRef}
-              type="file"
-              accept=".json,application/json"
-              className="hidden"
-              onChange={(e) => handleRestoreFile(e.target.files?.[0])}
-            />
-            <button
-              type="button"
-              onClick={handleBackup}
-              className="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
-            >
-              <Download className="w-3.5 h-3.5" /> Backup
-            </button>
-            <button
-              type="button"
-              onClick={() => restoreInputRef.current?.click()}
-              className="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
-            >
-              <Upload className="w-3.5 h-3.5" /> Restore
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowAdd((v) => !v)}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white dark:bg-white dark:text-slate-900 inline-flex items-center gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" /> New Note
-            </button>
-          </div>
-        }
-      />
-
+    <div className="ink space-y-4">
+      <div className="ink-cover">
+        <div className="ink-art" aria-hidden><div><Feather/><i/></div><b/><Sparkles/></div>
+        <small>PERSONAL COLLECTION</small>
+        <h2>My notebook</h2>
+        <p>{notes.length} {notes.length===1?'note':'notes'} · {notes.filter(n=>n.pinned).length} pinned</p>
+        <button onClick={()=>showAdd?setShowAdd(false):compose('Quick note')}><PenLine/>{showAdd?'Close draft':'New note'}</button>
+      </div>
+      <div className="ink-actions">
+        {([{type:'Voice note',Icon:Mic,label:'Voice'},{type:'Idea',Icon:Lightbulb,label:'Idea'},{type:'Shopping list',Icon:ShoppingBag,label:'Shopping'},{type:'Diary entry',Icon:Feather,label:'Diary'}] as const).map(({type,Icon,label})=>
+          <button key={type} onClick={()=>compose(type)}><span><Icon/></span>{label}</button>)}
+      </div>
       {statusMsg && (
         <div className="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 px-3.5 py-2 text-xs text-blue-800 dark:text-blue-200 flex items-center justify-between gap-2">
           <span>{statusMsg}</span>
@@ -245,6 +234,7 @@ export function CalmNotesVaultView({
         <CalmCard>
           <form onSubmit={handleSave} className="space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
+              <select aria-label="Dictation language" value={language} disabled={listening} onChange={e=>setLanguage(e.target.value)}><option value="en-IN">English</option><option value="ml-IN">മലയാളം</option></select>
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Create Note or Memory</h2>
               <button
                 type="button"
@@ -256,7 +246,7 @@ export function CalmNotesVaultView({
                 }`}
               >
                 {listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-                {listening ? 'Stop Listening' : 'Voice-to-Text (Free)'}
+                {listening ? 'Stop Listening' : 'Dictate'}
               </button>
             </div>
 
@@ -333,7 +323,12 @@ export function CalmNotesVaultView({
         </CalmCard>
       )}
 
-      {/* Search & filters */}
+      <div className="ink-tabs">
+        {['All','Pinned','Dates','Locked'].map((label,i)=>{
+          const Icon=[Layers,Pin,Bell,Lock][i];
+          return <button key={label} aria-pressed={group===label} onClick={()=>setGroup(label)}><Icon/>{label}</button>
+        })}
+      </div>
       <CalmCard className="space-y-3">
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
@@ -379,16 +374,16 @@ export function CalmNotesVaultView({
       </CalmCard>
 
       {/* Notes grid */}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="ink-grid grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {filtered.length === 0 ? (
           <CalmCard className="sm:col-span-2 lg:col-span-3 text-center py-10">
-            <p className="text-sm text-slate-500">No notes match this filter yet.</p>
+            <p className="text-sm text-slate-500">{notes.length?'No matching notes.':'Your first note starts here.'}</p>
           </CalmCard>
         ) : (
           filtered.map((n, idx) => {
             const hidden = n.locked && !unlockedIds[n.id];
             return (
-              <CalmCard key={n.id} delay={idx * 25} className="flex flex-col justify-between gap-3">
+              <CalmCard key={n.id} delay={Math.min(idx,8) * 25} className="flex flex-col justify-between gap-3">
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -471,6 +466,29 @@ export function CalmNotesVaultView({
             );
           })
         )}
+      </div>
+      <div className="flex gap-2 justify-center">
+            <input
+              ref={restoreInputRef}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => handleRestoreFile(e.target.files?.[0])}
+            />
+            <button
+              type="button"
+              onClick={handleBackup}
+              className="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" /> Backup
+            </button>
+            <button
+              type="button"
+              onClick={() => restoreInputRef.current?.click()}
+              className="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
+            >
+              <Upload className="w-3.5 h-3.5" /> Restore
+            </button>
       </div>
     </div>
   );

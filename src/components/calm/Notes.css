@@ -1,0 +1,39 @@
+.ink{padding-bottom:38px;--violet:#8655df}
+.ink button{cursor:pointer;transition:transform .2s,filter .2s;min-height:36px}
+.ink button:hover{filter:brightness(1.12);transform:translateY(-2px)}
+.ink button:active{transform:scale(.94)}
+.ink-cover{position:relative;isolation:isolate;overflow:hidden;padding:clamp(22px,4vw,46px);border-radius:27px;background:radial-gradient(circle at 90% 110%,#ffa678,transparent 41%),radial-gradient(circle at 70% 0,#ad87f9,transparent 48%),linear-gradient(120deg,#302056,#6435b2);color:white;box-shadow:0 12px 28px #30186732}
+.ink-cover:before{content:'';position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(circle at 80% 50%,transparent 0 34px,#ffffff18 35px 36px)}
+.ink-cover small{font:bold 10px system-ui;letter-spacing:.15em;color:#ecd8ff}
+.ink-cover h2{font:500 clamp(29px,5vw,53px)/1.25 Georgia;letter-spacing:-.04em;margin:6px 0}
+.ink-cover p{font-size:13px;color:#eee3ff}
+.ink-cover button,.ink-tabs button,.ink-actions button{display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:650}
+.ink-cover button{margin-top:22px;background:#fff7e9;color:#432675;border-radius:15px;padding:12px 19px;box-shadow:0 5px 15px #20094344}
+.ink-cover button svg{width:17px;height:18px}
+.ink-art{position:absolute;right:12%;top:20%;height:60%;aspect-ratio:.74;transform:rotate(13deg);animation:inkFloat 5s ease-in-out infinite;z-index:-1}
+.ink-art div{height:100%;border-radius:6% 14% 14% 6%;background:linear-gradient(90deg,#523387,#c799ff 6%,#6842ab 11%,#9864e7 13%,#6136aa);box-shadow:inset 1px 2px 3px #fff8,3px 5px #ffebc6,5px 8px #ffe0bc,6px 11px #432369,12px 22px 23px #29154070;display:grid;place-items:center;color:#ffe1a7}
+.ink-art div svg{width:44%;height:44%;transform:translateX(10%)}
+.ink-art i{position:absolute;bottom:-15%;left:25%;width:12%;height:20%;background:#ff987c;clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}
+.ink-art b{position:absolute;right:-24%;top:5%;height:95%;width:11%;background:linear-gradient(90deg,#a15313,#fff1a5,#f2a43f);border-radius:10px;box-shadow:4px 8px 7px #43226a55;transform:rotate(7deg)}
+.ink-art>svg{position:absolute;left:-32%;top:4%;color:#fff3bb;animation:inkStar 2s alternate infinite}
+.ink-actions,.ink-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.ink-actions button{--c:#ed5986;background:linear-gradient(120deg,color-mix(in srgb,var(--c) 14%,var(--calm-card)),var(--calm-card));padding:16px 0;border-radius:18px;border:1px solid color-mix(in srgb,var(--c) 22%,transparent)}
+.ink-actions button:nth-child(2){--c:#e39519}.ink-actions button:nth-child(3){--c:#18ad96}.ink-actions button:last-child{--c:#9365ea}
+.ink-actions span{display:grid;place-items:center;color:white;width:40px;height:40px;background:var(--c);box-shadow:inset 0 3px 5px #fff6,0 4px 12px color-mix(in srgb,var(--c) 32%,transparent);border-radius:14px}
+.ink-actions button:hover svg{transform:rotate(-10deg) scale(1.1)}
+.ink-tabs{background:var(--calm-card);padding:5px;border-radius:17px;gap:2px}
+.ink-tabs button{border-radius:13px;min-height:42px}
+.ink-tabs svg{width:16px}
+.ink-tabs [aria-pressed=true]{background:linear-gradient(120deg,#7142cf,#965fe5);color:white}
+.ink-grid>div{border-top:3px solid #a880ff;border-radius:19px;overflow-wrap:anywhere;min-width:0}
+.ink-grid>div:nth-child(3n+2){border-color:#39c2ae}
+.ink-grid>div:nth-child(3n){border-color:#edac57}
+.ink-grid h3{font-size:18px;margin-top:6px}
+.ink-grid p{font-size:14px}
+.ink-grid button{min-width:34px}
+.ink :is(select,input,textarea){min-width:0;max-width:100%}
+.ink :focus-visible{outline:2px solid #a685ff;outline-offset:2px}
+@keyframes inkFloat{50%{translate:0 -6px;rotate:-4deg}}
+@keyframes inkStar{to{scale:.65;opacity:.6}}
+@media(max-width:640px){.ink-actions{gap:6px}.ink-actions button{flex-direction:column;padding:12px 0;font-size:12px}.ink-tabs button{font-size:11px;gap:4px}.ink-art{height:auto;width:22%;top:24%}.ink-art>svg{width:16px;top:-10%}.ink :is(select,input,textarea){font-size:16px}}
+@media(prefers-reduced-motion:reduce){.ink *{animation:none!important;transition:none!important}}

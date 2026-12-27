@@ -109,7 +109,7 @@ export function CalmAppShell({
   lifeCareContent,
   toast,
 }: Props) {
-  const [activeTab, setActiveTab] = useState<CalmTabKey>(() => location.hash === '#docs' ? 'docs' : location.hash === '#reading' ? 'reading' : location.hash === '#family' ? 'family' : location.hash === '#money' ? 'money' : 'today');
+  const [activeTab, setActiveTab] = useState<CalmTabKey>(() => location.hash === '#notes' ? 'notes' : location.hash === '#home' ? 'home' : location.hash === '#docs' ? 'docs' : location.hash === '#reading' ? 'reading' : location.hash === '#family' ? 'family' : location.hash === '#money' ? 'money' : 'today');
   const [healthMode, setHealthMode] = useState<'wellness' | 'lifecare'>('wellness');
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);

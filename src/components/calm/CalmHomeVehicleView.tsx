@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Car,
+  Car, BellRing, Lightbulb, ShoppingBag, Sofa, Gauge, ChevronDown, CalendarClock,
   Check,
   FileText,
   Fuel,
@@ -35,6 +35,8 @@ import {
   VehicleSpendBar,
 } from './HomeVehicleVisuals';
 
+import './HomeGarage.css';
+
 const TAB_SLIDE = {
   enter: (dir: number) => ({ opacity: 0, x: dir >= 0 ? 28 : -28, scale: 0.992 }),
   center: { opacity: 1, x: 0, scale: 1 },
@@ -49,6 +51,7 @@ export function CalmHomeVehicleView({
   onChange: (updater: (prev: CalmLifeState) => CalmLifeState) => void;
 }) {
   const [subTab, setSubTab] = useState<'home' | 'vehicle'>('home');
+  const [expanded, setExpanded] = useState(false);
   const [direction, setDirection] = useState(1);
   const [ideaFilter, setIdeaFilter] = useState<'all' | 'idea' | 'purchase'>('all');
   const [confettiId, setConfettiId] = useState<{ id: string; tick: number } | null>(null);
@@ -227,11 +230,54 @@ export function CalmHomeVehicleView({
     setGaragePulse(Date.now());
   };
 
+  const home = subTab === 'home';
+  const dates = (home ? appliances.flatMap(a => [
+    {name:a.name, label:'Warranty', date:a.warrantyExpiry},
+    {name:a.name, label:'Service', date:a.maintenanceReminder}
+  ]) : vehicles.flatMap(v => [
+    {name:v.name, label:'Insurance', date:v.insuranceExpiry},
+    {name:v.name, label:'Pollution check', date:v.pollutionExpiry},
+    {name:v.name, label:'Service', date:v.serviceReminder},
+    {name:v.name, label:'Tyres', date:v.tyreReminder}
+  ])).filter(d => d.date && getExpiryMeta(d.date)).sort((a,b)=>a.date!.localeCompare(b.date!));
+  const jump = (field:string) => requestAnimationFrame(()=>{
+    const el=document.getElementById('hv-'+field);
+    el?.focus({preventScroll:true});
+    el?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  });
+  function addRecord(){
+    if(home) setShowAddAppliance(true); else setShowAddVehicle(true);
+    jump('record');
+  }
+  function expense(kind:'fuel'|'repair'){
+    if(!vehicles.length) return addRecord();
+    setExpKind(kind);
+    jump('amount');
+  }
+  const actions = home ? [
+    {icon:Plus,label:'Appliance',run:addRecord},
+    {icon:Lightbulb,label:'New idea',run:()=>{setIdeaKind('idea');setIdeaFilter('all');jump('idea')}},
+    {icon:ShoppingBag,label:'Purchase',run:()=>{setIdeaKind('purchase');setIdeaFilter('all');jump('idea')}}
+  ] : [
+    {icon:Plus,label:'Vehicle',run:addRecord},
+    {icon:Fuel,label:'Log fuel',run:()=>expense('fuel')},
+    {icon:Wrench,label:'Repair',run:()=>expense('repair')}
+  ];
+  const shortcuts = <div className="hv-tools">
+    <div className="hv-actions">
+      {actions.map(({icon:Icon,label,run})=><button key={label} onClick={run}><span><Icon/></span>{label}</button>)}
+      <button aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}><span><BellRing/></span>Dates</button>
+    </div>
+    <button className="hv-next" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+      <CalendarClock/><span>{dates.length ? <><strong>{dates[0].name}</strong> · {dates[0].label} · {getExpiryMeta(dates[0].date)?.label}</> : 'No reminders yet'}</span><ChevronDown/>
+    </button>
+    {expanded && <div className="hv-dates">{dates.length ? dates.map((d,i)=><div key={i}><span>{d.name} · {d.label}</span><time>{d.date}</time></div>) : <button onClick={addRecord}>Add {home?'an appliance':'a vehicle'} with a reminder →</button>}</div>}
+  </div>;
   return (
-    <div className="space-y-6 pb-10">
+    <div className="hv space-y-6 pb-10" data-zone={subTab}>
       <CalmSectionHeader
         title="Home & Car"
-        subtitle="Track appliances, warranties, service contacts, home ideas, insurance, pollution checks, fuel, and repairs."
+        subtitle="Warranties, maintenance and running costs."
         right={
           <div
             role="tablist"
@@ -249,7 +295,7 @@ export function CalmHomeVehicleView({
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => switchTab(key)}
+                  onClick={() => {setExpanded(false); switchTab(key)}}
                   className={`relative px-4 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                     active ? 'text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
@@ -282,7 +328,8 @@ export function CalmHomeVehicleView({
             transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
             className="space-y-6"
           >
-            <HomeHeroBanner summary={homeSummary} />
+            <div className="hv-scene"><HomeHeroBanner summary={homeSummary} /><Sofa aria-hidden/></div>
+            {shortcuts}
 
             {/* Appliances & Warranties */}
             <CalmCard>
@@ -318,7 +365,7 @@ export function CalmHomeVehicleView({
                     className="mb-5 p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/50 space-y-3"
                   >
                     <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      <input required value={apName} onChange={(e) => setApName(e.target.value)} placeholder="Appliance name (e.g. Living Room AC)" className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm self-end" />
+                      <input required id="hv-record" value={apName} onChange={(e) => setApName(e.target.value)} placeholder="Appliance name (e.g. Living Room AC)" className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm self-end" />
                       <label className="text-xs text-slate-500 dark:text-slate-400">
                         Purchase date
                         <input type="date" value={apPurchase} onChange={(e) => setApPurchase(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white" />
@@ -521,7 +568,7 @@ export function CalmHomeVehicleView({
               )}
 
               <form onSubmit={addIdea} className="flex flex-col sm:flex-row gap-2 mb-4">
-                <input value={ideaTitle} onChange={(e) => setIdeaTitle(e.target.value)} placeholder="Add idea or household purchase..." className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/40" />
+                <input id="hv-idea" value={ideaTitle} onChange={(e) => setIdeaTitle(e.target.value)} placeholder="Add idea or household purchase..." className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/40" />
                 <select value={ideaKind} onChange={(e) => setIdeaKind(e.target.value as 'idea' | 'purchase')} aria-label="Item type" className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm">
                   <option value="idea">Improvement Idea</option>
                   <option value="purchase">Household Purchase</option>
@@ -605,12 +652,13 @@ export function CalmHomeVehicleView({
             transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
             className="space-y-6"
           >
-            <VehicleHeroBanner
+            <div className="hv-scene"><VehicleHeroBanner
               vehicleCount={vehicles.length}
               totalFuel={garageAgg.totalFuel}
               totalRepair={garageAgg.totalRepair}
               alertCount={garageAgg.alertCount}
-            />
+            /><Gauge aria-hidden/></div>
+            {shortcuts}
 
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -643,7 +691,7 @@ export function CalmHomeVehicleView({
                     <form onSubmit={addVehicle} className="space-y-3">
                       <h2 className="font-serif-editorial text-lg font-medium text-slate-900 dark:text-white">New Vehicle Record</h2>
                       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                        <input required value={vhName} onChange={(e) => setVhName(e.target.value)} placeholder="Vehicle name (e.g. Honda Civic)" className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm self-end" />
+                        <input required id="hv-record" value={vhName} onChange={(e) => setVhName(e.target.value)} placeholder="Vehicle name (e.g. Honda Civic)" className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm self-end" />
                         <input value={vhReg} onChange={(e) => setVhReg(e.target.value)} placeholder="Registration number" className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm font-mono self-end" />
                         <input value={vhAcc} onChange={(e) => setVhAcc(e.target.value)} placeholder="Accessories list" className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm self-end" />
                         <label className="text-xs text-slate-500">Insurance expiry<input type="date" value={vhIns} onChange={(e) => setVhIns(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm text-slate-900 dark:text-white" /></label>
@@ -815,7 +863,7 @@ export function CalmHomeVehicleView({
                     <option value="fuel">Fuel</option>
                     <option value="repair">Repair / Service</option>
                   </select>
-                  <input required type="number" step="0.01" min={0} value={expAmount} onChange={(e) => setExpAmount(e.target.value)} placeholder="Amount $" className="sm:w-28 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm font-mono-num" />
+                  <input required type="number" step="0.01" min={0} id="hv-amount" value={expAmount} onChange={(e) => setExpAmount(e.target.value)} placeholder="Amount $" className="sm:w-28 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm font-mono-num" />
                   <input value={expNote} onChange={(e) => setExpNote(e.target.value)} placeholder="Note (e.g. Full tank)" className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm" />
                   <motion.button
                     type="submit"
