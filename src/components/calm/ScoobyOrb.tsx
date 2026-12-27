@@ -6,60 +6,66 @@ export type ScoobyOrbMode = 'idle' | 'listening' | 'thinking' | 'speaking' | 'co
 
 const MODE_PALETTE: Record<
   ScoobyOrbMode,
-  { coreA: string; coreB: string; ring: string; glow: string; bar: string }
+  { coreA: string; coreB: string; coreC: string; halo: string; ring: string; bar: string }
 > = {
   idle: {
-    coreA: '#38bdf8',
+    coreA: '#60a5fa',
     coreB: '#2563eb',
-    ring: 'rgba(56, 189, 248, 0.36)',
-    glow: 'rgba(56, 189, 248, 0.24)',
-    bar: 'rgba(56, 189, 248, 0.65)',
+    coreC: '#1e3a8a',
+    halo: 'rgba(59, 130, 246, 0.22)',
+    ring: 'rgba(148, 163, 184, 0.34)',
+    bar: 'rgba(96, 165, 250, 0.45)',
   },
   listening: {
-    coreA: '#2dd4bf',
-    coreB: '#0284c7',
-    ring: 'rgba(45, 212, 191, 0.65)',
-    glow: 'rgba(45, 212, 191, 0.42)',
-    bar: 'rgba(45, 212, 191, 0.92)',
+    coreA: '#5eead4',
+    coreB: '#0d9488',
+    coreC: '#0f766e',
+    halo: 'rgba(20, 184, 166, 0.28)',
+    ring: 'rgba(45, 212, 191, 0.50)',
+    bar: 'rgba(45, 212, 191, 0.85)',
   },
   thinking: {
-    coreA: '#818cf8',
+    coreA: '#a5b4fc',
     coreB: '#6366f1',
-    ring: 'rgba(129, 140, 248, 0.60)',
-    glow: 'rgba(99, 102, 241, 0.36)',
-    bar: 'rgba(165, 180, 252, 0.90)',
+    coreC: '#4338ca',
+    halo: 'rgba(99, 102, 241, 0.26)',
+    ring: 'rgba(129, 140, 248, 0.48)',
+    bar: 'rgba(165, 180, 252, 0.82)',
   },
   speaking: {
-    coreA: '#38bdf8',
-    coreB: '#14b8a6',
-    ring: 'rgba(56, 189, 248, 0.72)',
-    glow: 'rgba(14, 165, 233, 0.45)',
-    bar: 'rgba(125, 211, 252, 0.95)',
+    coreA: '#7dd3fc',
+    coreB: '#0284c7',
+    coreC: '#0d9488',
+    halo: 'rgba(14, 165, 233, 0.32)',
+    ring: 'rgba(56, 189, 248, 0.55)',
+    bar: 'rgba(125, 211, 252, 0.90)',
   },
   confirming: {
-    coreA: '#fbbf24',
+    coreA: '#fde68a',
     coreB: '#d97706',
-    ring: 'rgba(251, 191, 36, 0.65)',
-    glow: 'rgba(245, 158, 11, 0.36)',
-    bar: 'rgba(252, 211, 77, 0.90)',
+    coreC: '#b45309',
+    halo: 'rgba(245, 158, 11, 0.28)',
+    ring: 'rgba(251, 191, 36, 0.50)',
+    bar: 'rgba(251, 191, 36, 0.82)',
   },
   saved: {
-    coreA: '#34d399',
+    coreA: '#6ee7b7',
     coreB: '#059669',
-    ring: 'rgba(52, 211, 153, 0.72)',
-    glow: 'rgba(16, 185, 129, 0.42)',
-    bar: 'rgba(110, 231, 183, 0.95)',
+    coreC: '#047857',
+    halo: 'rgba(16, 185, 129, 0.28)',
+    ring: 'rgba(52, 211, 153, 0.52)',
+    bar: 'rgba(52, 211, 153, 0.88)',
   },
 };
 
 /**
- * Animated Jarvis-inspired acoustic core for SCOOBY.
- * Draws radial frequency bars reacting to live microphone energy (zero external deps, 100% free).
+ * Refined, sculptural acoustic orb for SCOOBY.
+ * Reacts smoothly to both live microphone energy and real-time outgoing voice amplitude.
  */
 export function ScoobyOrb({
   mode,
   getMicLevel,
-  size = 216,
+  size = 200,
   className = '',
   onClick,
   ariaLabel,
@@ -107,104 +113,116 @@ export function ScoobyOrb({
       const pal = MODE_PALETTE[m];
       const cx = size / 2;
       const cy = size / 2;
-      const baseR = size * 0.25;
+      const baseR = size * 0.245;
 
-      const rawMic = m === 'listening' ? (micFnRef.current?.() ?? 0.22) : 0;
-      const synthLevel =
+      const externalLevel =
+        m === 'listening' || m === 'speaking' ? (micFnRef.current?.() ?? 0.2) : 0;
+
+      const targetLevel =
         m === 'speaking'
-          ? 0.34 + Math.abs(Math.sin(phase * 2.4)) * 0.36 + Math.abs(Math.cos(phase * 4.1)) * 0.16
+          ? Math.max(0.24 + Math.abs(Math.sin(phase * 2.1)) * 0.22, externalLevel * 1.1)
           : m === 'thinking'
-            ? 0.22 + Math.abs(Math.sin(phase * 1.9)) * 0.18
+            ? 0.2 + Math.abs(Math.sin(phase * 1.7)) * 0.14
             : m === 'listening'
-              ? Math.max(0.14 + Math.abs(Math.sin(phase * 1.6)) * 0.14, rawMic)
+              ? Math.max(0.14 + Math.abs(Math.sin(phase * 1.5)) * 0.1, externalLevel)
               : m === 'saved'
-                ? 0.28
+                ? 0.22
                 : m === 'confirming'
-                  ? 0.18
-                  : 0.06;
+                  ? 0.16
+                  : 0.05;
 
-      smoothLevel += (synthLevel - smoothLevel) * 0.2;
-      phase += prefersReduced ? 0 : m === 'speaking' ? 0.055 : m === 'thinking' ? 0.048 : m === 'listening' ? 0.036 : 0.018;
+      smoothLevel += (targetLevel - smoothLevel) * 0.16;
+      phase += prefersReduced
+        ? 0
+        : m === 'speaking'
+          ? 0.048
+          : m === 'thinking'
+            ? 0.04
+            : m === 'listening'
+              ? 0.032
+              : 0.015;
 
       ctx.clearRect(0, 0, size, size);
 
-      // Soft ambient aura
-      const aura = ctx.createRadialGradient(cx, cy, baseR * 0.4, cx, cy, size * 0.49);
-      aura.addColorStop(0, pal.glow);
+      // Wide silky ambient halo
+      const haloR = size * (0.45 + smoothLevel * 0.05);
+      const aura = ctx.createRadialGradient(cx, cy, baseR * 0.5, cx, cy, haloR);
+      aura.addColorStop(0, pal.halo);
+      aura.addColorStop(0.65, pal.halo.replace(/0\.\d+\)$/, '0.07)'));
       aura.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(cx, cy, size * 0.49, 0, Math.PI * 2);
+      ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Segmented outer HUD arc (counter-rotating)
+      // Delicate fluid outer ribbon ring
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(-phase * 0.45);
-      ctx.strokeStyle = pal.ring;
-      ctx.lineWidth = 1.6;
-      const arcR = size * 0.44;
-      for (let i = 0; i < 3; i++) {
-        const start = i * ((Math.PI * 2) / 3) + 0.18;
-        ctx.beginPath();
-        ctx.arc(0, 0, arcR, start, start + Math.PI * 0.46);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // Radial acoustic bars
-      const bars = 40;
-      const barBaseR = size * 0.31;
-      const maxBarLen = size * 0.115;
-      ctx.strokeStyle = pal.bar;
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      for (let i = 0; i < bars; i++) {
-        const angle = (i / bars) * Math.PI * 2 + phase * 0.12;
-        const harmonic =
-          0.35 +
-          0.35 * Math.sin(angle * 4 + phase * 2.2) +
-          0.3 * Math.cos(angle * 6 - phase * 1.6);
-        const len = 3 + harmonic * smoothLevel * maxBarLen;
-        const x1 = cx + Math.cos(angle) * barBaseR;
-        const y1 = cy + Math.sin(angle) * barBaseR;
-        const x2 = cx + Math.cos(angle) * (barBaseR + len);
-        const y2 = cy + Math.sin(angle) * (barBaseR + len);
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-      }
-
-      // Inner precision ring
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(phase * 0.85);
-      ctx.strokeStyle = pal.ring;
-      ctx.lineWidth = 1.4;
-      ctx.setLineDash([8, 6]);
       ctx.beginPath();
-      ctx.arc(0, 0, baseR + 6 + smoothLevel * 4, 0, Math.PI * 2);
+      const ringSteps = 84;
+      const ribbonBase = size * 0.365 + smoothLevel * 5;
+      for (let i = 0; i <= ringSteps; i++) {
+        const a = (i / ringSteps) * Math.PI * 2;
+        const wave =
+          Math.sin(a * 3 + phase * 1.8) * (1.8 + smoothLevel * 6.5) +
+          Math.cos(a * 5 - phase * 1.3) * (1.1 + smoothLevel * 3.5);
+        const r = ribbonBase + wave;
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = pal.bar;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
       ctx.restore();
 
-      // Core glowing sphere
-      const sphereR = baseR * (1 + smoothLevel * 0.12);
+      // Fine second harmonic ring (gives serene glass depth)
+      ctx.save();
+      ctx.beginPath();
+      const ribbonBase2 = size * 0.39 + smoothLevel * 3;
+      for (let i = 0; i <= ringSteps; i++) {
+        const a = (i / ringSteps) * Math.PI * 2;
+        const wave =
+          Math.cos(a * 4 - phase * 1.4) * (1.2 + smoothLevel * 4.5) +
+          Math.sin(a * 2 + phase * 2.1) * (0.8 + smoothLevel * 2.5);
+        const r = ribbonBase2 + wave;
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = pal.ring;
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+      ctx.restore();
+
+      // Sculptural glass core sphere
+      const sphereR = baseR * (1 + smoothLevel * 0.085);
       const grad = ctx.createRadialGradient(
-        cx - sphereR * 0.32,
-        cy - sphereR * 0.32,
-        sphereR * 0.1,
+        cx - sphereR * 0.35,
+        cy - sphereR * 0.36,
+        sphereR * 0.08,
         cx,
         cy,
         sphereR
       );
-      grad.addColorStop(0, '#f8fafc');
-      grad.addColorStop(0.24, pal.coreA);
-      grad.addColorStop(1, pal.coreB);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.22, pal.coreA);
+      grad.addColorStop(0.68, pal.coreB);
+      grad.addColorStop(1, pal.coreC);
       ctx.beginPath();
       ctx.arc(cx, cy, sphereR, 0, Math.PI * 2);
       ctx.fillStyle = grad;
       ctx.fill();
+
+      // Subtle rim specular highlight
+      ctx.beginPath();
+      ctx.arc(cx, cy, sphereR - 0.5, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
 
       if (!prefersReduced) {
         rafId = window.requestAnimationFrame(drawFrame);
@@ -233,7 +251,7 @@ export function ScoobyOrb({
       aria-label={ariaLabel}
       whileHover={{ scale: 1.03 }}
       whileTap={{ scale: 0.96 }}
-      className={`relative inline-flex items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 cursor-pointer shrink-0 ${className}`}
+      className={`relative inline-flex items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 cursor-pointer shrink-0 ${className}`}
       style={className ? undefined : { width: size, height: size }}
     >
       <canvas
@@ -241,21 +259,24 @@ export function ScoobyOrb({
         className="pointer-events-none block w-full h-full"
         aria-hidden="true"
       />
-      <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-white drop-shadow-md">
-        <CenterIcon className={mode === 'listening' ? 'w-7 h-7 md:w-8 md:h-8' : 'w-6 h-6 md:w-7 md:h-7'} strokeWidth={2.2} />
+      <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-white drop-shadow-sm">
+        <CenterIcon
+          className={mode === 'listening' ? 'w-6 h-6 md:w-7 md:h-7' : 'w-5 h-5 md:w-6 md:h-6'}
+          strokeWidth={1.9}
+        />
       </span>
     </motion.button>
   );
 }
 
-/** Compact animated SCOOBY emblem used on the floating trigger button. */
+/** Compact refined SCOOBY emblem used on the launcher button. */
 export function ScoobyMiniOrb({ active = false }: { active?: boolean }) {
   return (
-    <span className="relative inline-flex items-center justify-center w-5 h-5 shrink-0" aria-hidden="true">
-      <span
-        className={`absolute inset-0 rounded-full border border-sky-200/70 ${active ? 'animate-ping' : ''}`}
-      />
-      <span className="relative w-3.5 h-3.5 rounded-full bg-gradient-to-br from-cyan-200 via-sky-300 to-teal-400 shadow-[0_0_8px_rgba(125,211,252,0.85)]" />
+    <span className="relative inline-flex items-center justify-center w-4 h-4 shrink-0" aria-hidden="true">
+      {active && (
+        <span className="absolute inset-0 rounded-full border border-sky-300/60 animate-ping" />
+      )}
+      <span className="relative w-3 h-3 rounded-full bg-gradient-to-br from-sky-300 via-blue-500 to-teal-400 shadow-[0_0_8px_rgba(56,189,248,0.65)]" />
     </span>
   );
 }

@@ -23,7 +23,6 @@ import {
   Moon,
   Plus,
   Settings,
-  Sparkles,
   StickyNote,
   Sun,
   Users,
@@ -48,7 +47,6 @@ import { CalmWorld3D } from './CalmWorld3D';
 import { CalmDocsView } from './CalmDocsView';
 import { CalmHomeVehicleView } from './CalmHomeVehicleView';
 import { CalmNotesVaultView } from './CalmNotesVaultView';
-import { CalmAssistantDrawer } from './CalmAssistantDrawer';
 import { ScoobyAssistantOverlay } from './ScoobyAssistantOverlay';
 import { prepareScoobyVoice } from '../../lib/scoobySpeech';
 import { ScoobyMiniOrb } from './ScoobyOrb';
@@ -148,7 +146,6 @@ export function CalmAppShell({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [worldOpen, setWorldOpen] = useState(false);
-  const [assistantOpen, setAssistantOpen] = useState(false);
   const [scoobyOpen, setScoobyOpen] = useState(false);
   const openScooby = () => {
     // Unlock speech on the opening tap, before the phone needs the mic.
@@ -435,22 +432,6 @@ export function CalmAppShell({
         </button>
         <button
           type="button"
-          onClick={() => setAssistantOpen(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-105 text-white shadow-lg shadow-blue-600/25 text-xs font-semibold transition-transform hover:-translate-y-0.5 cursor-pointer"
-        >
-          <Sparkles className="w-4 h-4" />
-          Assistant
-        </button>
-
-
-
-
-
-
-
-
-        <button
-          type="button"
           onClick={() => setNotesOpen(true)}
           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 transition-transform hover:-translate-y-0.5 cursor-pointer"
         >
@@ -568,14 +549,15 @@ export function CalmAppShell({
                 type="button"
                 onClick={() => {
                   setMobileMoreOpen(false);
-                  setAssistantOpen(true);
+                  openScooby();
                 }}
+                aria-label="Open SCOOBY voice assistant"
                 className="flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800"
               >
-                <span className="w-11 h-11 rounded-2xl flex items-center justify-center text-white bg-gradient-to-br from-blue-600 to-indigo-600">
-                  <Sparkles className="w-5 h-5" />
+                <span className="w-11 h-11 rounded-2xl flex items-center justify-center text-white bg-gradient-to-br from-sky-600 to-teal-500">
+                  <ScoobyMiniOrb active={scoobyOpen} />
                 </span>
-                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Assistant</span>
+                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">SCOOBY</span>
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -995,15 +977,6 @@ export function CalmAppShell({
           </motion.div>
         )}
       </AnimatePresence>
-      {/* ===== Free Local Personal Assistant Drawer ===== */}
-      <CalmAssistantDrawer
-        open={assistantOpen}
-        onClose={() => setAssistantOpen(false)}
-        calm={calm}
-        lifecare={lifecare}
-        todayIso={selectedDate}
-        onNavigate={(tab) => navigate(tab)}
-      />
       {/* ===== Free Bilingual Jarvis Voice Assistant (SCOOBY) ===== */}
       <ScoobyAssistantOverlay
         open={scoobyOpen}

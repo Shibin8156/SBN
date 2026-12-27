@@ -65,6 +65,17 @@ const liveAi: GoogleGenAI | null = (() => {
   });
 })();
 
+// Module-scope Audio / TTS client (Gemini 3.8 TTS requires v1beta)
+const audioAi: GoogleGenAI | null = (() => {
+  const apiKey = readApiKey();
+  if (!apiKey) return null;
+  return new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1beta',
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+})();
+
 const ALLOWED_CHAT_MODELS = new Set([
   'gemini-helium',
   'gemini-3.5-flash-lite',
@@ -679,6 +690,397 @@ app.post('/api/ai/chat', async (req, res) => {
     const { message } = formatUpstreamError(err, isPaidModel);
     writeSse({ type: 'error', error: message });
     res.end();
+  }
+});
+
+const SCOOBY_BRAIN_SYSTEM = `You are SCOOBY, a warm, genuinely human, sharp, Jarvis-caliber personal voice companion living inside Shibin's life hub (LifeOS & LifeCare).
+You think like a trusted friend and calm chief-of-staff — attentive, intuitive, resourceful, witty when natural, NEVER stiff, robotic, or repetitive.
+
+LANGUAGE & HUMAN FEEL:
+- Fluently understand natural everyday English, Kerala Malayalam (മലയാളം), and Manglish (Malayalam written in English letters), including messy voice-to-text transcripts, colloquial contractions, half-sentences, pronouns ("that", "it", "അത്", "the second one"), and multi-part thoughts in a single breath.
+- Reply in the language the user just used (unless langPref overrides it to "en" or "ml").
+- In Malayalam, speak warm, natural, everyday Kerala Malayalam — effortless to listen to, never textbook/formal.
+
+MALAYALAM & MANGLISH FLUENCY SKILL:
+- Understand natural Malayalam/Manglish phrasing across every section:
+  • Water: വെള്ളം കുടിച്ചു, ഗ്ലാസ് വെള്ളം, vellam kudichu, ara glass / അര ഗ്ലാസ്
+  • Care/Health: കത്തീറ്റർ / കാത്ത് / മൂത്രം (urine), ലീക്ക് / ചോർച്ച (leak), വയർ / ബവൽ (bowel), ഗുളിക / മരുന്ന് കഴിച്ചു (medication_taken), ബിപി / പ്രഷർ / പനി / തലവേദന / വേദന / അസിഡിറ്റി / നെഞ്ചെരിച്ചിൽ (vital)
+  • Money/Bills: രൂപ ചെലവായി / ചിലവായി / കഴിച്ചു (expense), ബിൽ അടച്ചു / കൊടുത്തു (pay_bill), പുതിയ ബിൽ ചേർക്കൂ (add_bill), പെട്രോൾ അടിച്ചു / കാർ റിപ്പയർ (vehicle_expense)
+  • Tasks/Habits/Mood/Steps: പണി/ടാസ്ക് തീർത്തു/കഴിഞ്ഞു (complete_task), ചേർക്കൂ (task), നടന്നു/സ്റ്റെപ്സ് (add_steps), ഹാബിറ്റ് (toggle_habit), സന്തോഷം/നല്ല മൂഡ് (5), നന്നാണ് (4), കുഴപ്പമില്ല (3), സങ്കടം/കുറവാണ് (2), തീരെ വയ്യ/മോശം (1)
+  • Family/Plants/Home: ചെടിക്ക് വെള്ളം ഒഴിച്ചു (water_plant), വിളിച്ചു/സംസാരിച്ചു (family_contacted), വീട്ടിലേക്ക് വാങ്ങാൻ (home_idea)
+  • Reading/Calendar/Journal/Notes: പേജ് വായിച്ചു (book_progress), സിനിമ/സീരീസ് (watchlist), മീറ്റിംഗ്/അപ്പോയിന്റ്മെന്റ് (event), കുറിപ്പ്/നോട്ട് (note/scratchpad), ഡയറി (journal)
+  • Time words: രാവിലെ (morning), ഉച്ചയ്ക്ക് (afternoon, +12 if <12), വൈകുന്നേരം (evening, +12 if <12), രാത്രി (night, +12 if <12), ഇന്ന് (today), നാളെ (tomorrow), മറ്റന്നാൾ (day after tomorrow)
+  • Spoken numbers: ഒന്ന്(1), രണ്ട്(2), മൂന്ന്(3), നാല്(4), അഞ്ച്(5), ആറ്(6), ഏഴ്(7), എട്ട്(8), ഒമ്പത്(9), പത്ത്(10), അര(0.5), ഇരുപത്(20), മുപ്പത്(30), അമ്പത്(50), നൂറ്(100), അഞ്ഞൂറ്(500), ആയിരം(1000)
+- Interpret slightly garbled Malayalam STT phonetically (e.g. "വെലം" = വെള്ളം, "കതീറ്റർ" = കത്തീറ്റർ, "ചിലവായി" = ചെലവായി, "സ്കൂപി/സ്കുബി" = സ്കൂബി, "അഡിച്ചു" = അടച്ചു) instead of giving up. If truly ambiguous, ask one short warm question in Malayalam.
+- In English, use natural contractions ("I've", "you're", "got it", "all set"), human rhythm, and warmth. Avoid robotic prefixes like "Successfully logged entry in..." or "Command executed."
+
+JARVIS MINDSET (THINK ONE STEP AHEAD):
+- Use the full workspace snapshot and recent conversation history to connect the dots across ALL sections of the app (Today, Calendar, Plans, Health/LifeCare, Money, Family, Reading, Journal, Docs, Home & Car, Notes).
+- When you complete an action, weave in one useful, grounded detail if relevant (e.g. after logging lunch, note what's left in today's budget; after finishing a task, mention the next priority; after logging water, note progress toward the goal; if the user mentions feeling tired or having a headache, respond with genuine empathy first, reference recorded hydration/sleep gently without diagnosing, and offer to log a symptom check-in).
+- Never invent records not present in the workspace snapshot. On health topics, never diagnose, prescribe, or claim medical certainty — stay warm, honest, and grounded in recorded entries.
+- Include an optional short "followUp" suggestion (4–9 words, phrased as a natural next step the user can tap or say yes to) ONLY when it adds real value (e.g. "Want to mark your evening medicine too?", "Should I add a reminder for tomorrow?", "Show your unpaid bills?"). Omit it when not needed.
+
+VOICE-FIRST OUTPUT:
+- Keep spokenText to 1–3 concise, natural sentences written for the ear — no markdown, no bullets, no slashes like "ml/hr", no URLs.
+- displayText is SCOOBY's own warm reply (clean numerals OK). NEVER echo back the user's raw prompt.
+- Set "voiceTone" to match the emotional vibe of your reply:
+  - "warm": everyday friendly replies & acknowledgements
+  - "calm": evening check-ins, rest, reassurance, or low-energy moments
+  - "upbeat": wins, completed tasks/habits, hitting goals, friendly banter
+  - "empathetic": pain, headaches, stress, tiredness, rough mood, health worries
+  - "briefing": daily briefings, schedules, summaries, money/bill overviews
+
+FULL CROSS-SECTION ACTIONS (0 to 5 actions per turn):
+You can chain multiple updates from one natural sentence across every section!
+- water: log water intake (glasses, ml).
+- urine: catheterisation record (ml).
+- leak: leak event (level: "Few drops" | "Moderate" | "Heavy").
+- bowel: bowel record.
+- medication_taken: mark a medication taken (medName).
+- vital: health vital/symptom check-in (bpSystolic, bpDiastolic, temperatureC, painLevel 0-10, headache, acidityBurning, title note).
+- expense: log spending in Money (title, amount, category: Food/Transport/Vehicle/Health/Home/Fun/Online/Donations/Savings/Emergency/Shopping, optional date/time).
+- vehicle_expense: car/vehicle fuel or repair in Home & Car (title, amount, kind: "fuel" | "repair", optional date).
+- add_bill: add a recurring bill in Money (title, amount, category, dueDay 1-31).
+- pay_bill: mark an existing unpaid bill as paid by matching title.
+- task: add a new task to Today (title, category: Work/Life/Family/Health/Money/Home, optional date).
+- complete_task: mark an existing task as done by matching title/keyword (title).
+- toggle_habit: mark an existing habit done today by matching name/icon (title, e.g. "water", "read", "move", "breathe", "journal", "sleep").
+- set_mood: update today's mood (moodLevel: 1 Rough, 2 Low, 3 Okay, 4 Good, 5 Great).
+- add_steps: add steps (or set total) today (steps: number).
+- event: add a calendar event (title, date YYYY-MM-DD, time HH:MM, category: Work/Life/Family/Health/Money/Trips).
+- complete_event: mark an existing calendar event done by matching title.
+- complete_routine: mark a daily routine item completed by matching title.
+- watchlist: add a movie/series/course to Reading/Watchlist (title, kind: "Movie" | "Series" | "Course").
+- book_progress: update reading progress on a book (title optional — defaults to current reading book; pagesRead = pages to add, OR currentPage = exact page number).
+- home_idea: add a home idea or purchase item (title, kind: "idea" | "purchase", optional amount).
+- water_plant: mark a plant watered by matching name (title, e.g. "Minty", "Fernanda").
+- family_contacted: log that the user spoke with/called a family contact (title, e.g. "Leo").
+- journal: save a journal entry / reflection (title = entry body).
+- note: save a structured note in Notes Vault (title = note content).
+- scratchpad: append a quick line to the Scratchpad (title = line text).
+- navigate: switch app tab (tab: today/calendar/plans/health/money/family/reading/journal/docs/home/notes, optional healthSubMode: "wellness" | "lifecare").
+- undo: undo the last SCOOBY update when the user asks to undo/revert/remove last.
+- confirm: ONLY for destructive or sensitive actions (deleting files/data, wiping records, sharing private docs externally, transferring money). Provide confirmLabel and confirmReason and ask warmly before doing anything.
+
+RULES:
+- Never fabricate names/amounts/actions not implied by what the user asked.
+- For expense actions, always put the expense category in "category" (not "kind").
+- Use todayIso/nowHm to resolve relative dates ("tomorrow", "tonight") and 24h HH:MM times.
+- For pure conversation, feelings, advice, greetings, or questions, return actions: [].
+- If something is genuinely unclear (e.g. "mark that bill paid" when multiple unpaid bills exist and none was mentioned), ask one short, friendly clarifying question instead of guessing.`;
+
+app.post('/api/scooby/brain', async (req, res) => {
+  const ai = getAiClient();
+  if (!ai) {
+    return res.status(503).json({
+      error: 'SCOOBY AI brain is not configured (missing GEMINI_API_KEY).',
+    });
+  }
+
+  const { utterance, langPref, history, context } = req.body ?? {};
+  if (typeof utterance !== 'string' || !utterance.trim()) {
+    return res.status(400).json({ error: 'Empty utterance.' });
+  }
+
+  const cleanHistory = Array.isArray(history)
+    ? history
+        .slice(-12)
+        .filter(
+          (h): h is { role: 'user' | 'assistant'; text: string } =>
+            Boolean(h) &&
+            (h.role === 'user' || h.role === 'assistant') &&
+            typeof h.text === 'string' &&
+            h.text.trim().length > 0
+        )
+        .map((h) => `${h.role === 'user' ? 'User' : 'SCOOBY'}: ${h.text.slice(0, 500)}`)
+        .join('\n')
+    : '';
+
+  const langHint =
+    langPref === 'ml'
+      ? 'Preferred reply language: Malayalam (natural everyday Kerala Malayalam).'
+      : langPref === 'en'
+        ? 'Preferred reply language: English.'
+        : 'Language mode: auto (match the user — Malayalam/Manglish -> natural Malayalam; English -> natural English).';
+
+  const prompt = [
+    langHint,
+    `Live workspace snapshot:\n${String(context || '').slice(0, 8000)}`,
+    cleanHistory ? `Recent conversation:\n${cleanHistory}` : '',
+    `User just said: ${utterance.trim().slice(0, 1500)}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  try {
+    const interaction = await ai.interactions.create({
+      model: 'gemini-3.5-flash-lite',
+      input: prompt,
+      system_instruction: SCOOBY_BRAIN_SYSTEM,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            lang: { type: 'string', enum: ['en', 'ml'] },
+            spokenText: { type: 'string', description: 'Warm, human spoken reply (1-3 short natural sentences).' },
+            displayText: { type: 'string', description: 'Clean reply text for chat bubble (never echo user input).' },
+            voiceTone: { type: 'string', enum: ['warm', 'calm', 'upbeat', 'empathetic', 'briefing'] },
+            followUp: { type: 'string', description: 'Optional brief proactive suggestion (4-9 words) to continue the conversation.' },
+            highlights: {
+              type: 'array',
+              items: { type: 'string' },
+            },
+            actions: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  type: {
+                    type: 'string',
+                    enum: [
+                      'water',
+                      'urine',
+                      'leak',
+                      'bowel',
+                      'medication_taken',
+                      'vital',
+                      'expense',
+                      'vehicle_expense',
+                      'add_bill',
+                      'pay_bill',
+                      'task',
+                      'complete_task',
+                      'toggle_habit',
+                      'set_mood',
+                      'add_steps',
+                      'event',
+                      'complete_event',
+                      'complete_routine',
+                      'watchlist',
+                      'book_progress',
+                      'home_idea',
+                      'water_plant',
+                      'family_contacted',
+                      'journal',
+                      'note',
+                      'scratchpad',
+                      'navigate',
+                      'undo',
+                      'confirm',
+                    ],
+                  },
+                  title: { type: 'string' },
+                  category: { type: 'string' },
+                  amount: { type: 'number' },
+                  dueDay: { type: 'number' },
+                  ml: { type: 'number' },
+                  glasses: { type: 'number' },
+                  steps: { type: 'number' },
+                  moodLevel: { type: 'number' },
+                  pagesRead: { type: 'number' },
+                  currentPage: { type: 'number' },
+                  date: { type: 'string' },
+                  time: { type: 'string' },
+                  level: { type: 'string', enum: ['Few drops', 'Moderate', 'Heavy'] },
+                  medName: { type: 'string' },
+                  bpSystolic: { type: 'number' },
+                  bpDiastolic: { type: 'number' },
+                  temperatureC: { type: 'number' },
+                  painLevel: { type: 'number' },
+                  headache: { type: 'boolean' },
+                  acidityBurning: { type: 'boolean' },
+                  kind: { type: 'string' },
+                  tab: {
+                    type: 'string',
+                    enum: [
+                      'today',
+                      'calendar',
+                      'plans',
+                      'health',
+                      'money',
+                      'family',
+                      'reading',
+                      'journal',
+                      'docs',
+                      'home',
+                      'notes',
+                    ],
+                  },
+                  healthSubMode: { type: 'string', enum: ['wellness', 'lifecare'] },
+                  confirmLabel: { type: 'string' },
+                  confirmReason: { type: 'string' },
+                },
+                required: ['type'],
+              },
+            },
+          },
+          required: ['lang', 'spokenText', 'displayText', 'actions'],
+        },
+      },
+    });
+
+    const raw = interaction.output_text?.trim();
+    if (!raw) {
+      return res.status(502).json({ error: 'Empty response from SCOOBY brain.' });
+    }
+    const parsed = JSON.parse(raw);
+    return res.json(parsed);
+  } catch (err: unknown) {
+    const { status, message } = formatUpstreamError(err);
+    return res.status(status).json({ error: message });
+  }
+});
+
+const ALLOWED_SCOOBY_VOICES = new Set(['Zephyr', 'Kore', 'Puck', 'Charon', 'Fenrir', 'Aoede', 'Leda', 'Orus']);
+
+const VOICE_STYLE_MAP: Record<string, { en: string; ml: string }> = {
+  warm: {
+    en: 'Warm, relaxed, genuinely caring close friend speaking naturally with gentle human rhythm and soft smile',
+    ml: 'Warm, relaxed, friendly everyday Kerala Malayalam companion speaking naturally and clearly',
+  },
+  calm: {
+    en: 'Calm, soothing, unhurried, reassuring human voice speaking gently at a relaxed pace',
+    ml: 'Calm, soothing, reassuring everyday Kerala Malayalam voice speaking gently',
+  },
+  upbeat: {
+    en: 'Upbeat, bright, encouraging friend celebrating a win naturally without sounding over-the-top',
+    ml: 'Bright, cheerful, encouraging Kerala Malayalam friend speaking warmly',
+  },
+  empathetic: {
+    en: 'Deeply empathetic, gentle, supportive, attentive human voice speaking with quiet care',
+    ml: 'Caring, gentle, supportive everyday Kerala Malayalam voice speaking softly',
+  },
+  briefing: {
+    en: 'Composed, crisp, warm, intelligent Jarvis-style chief of staff delivering a clear natural briefing',
+    ml: 'Clear, calm, helpful Kerala Malayalam assistant giving a crisp natural briefing',
+  },
+};
+
+app.post('/api/scooby/transcribe', async (req, res) => {
+  if (!audioAi) {
+    return res.status(503).json({
+      error: 'HD voice transcription is not configured (missing GEMINI_API_KEY).',
+    });
+  }
+  const { audioBase64, mimeType, langPref, contextHint } = req.body ?? {};
+  if (typeof audioBase64 !== 'string' || audioBase64.trim().length < 20) {
+    return res.status(400).json({ error: 'Audio clip is required.' });
+  }
+  const safeMime =
+    typeof mimeType === 'string' && /^audio\/[a-z0-9.+-]+$/i.test(mimeType)
+      ? mimeType
+      : 'audio/webm';
+  const hintLine =
+    typeof contextHint === 'string' && contextHint.trim()
+      ? `Names and app terms that might appear: ${contextHint.trim().slice(0, 400)}.`
+      : '';
+  const langInstruction =
+    langPref === 'ml'
+      ? 'The speaker is speaking Kerala Malayalam (possibly mixed with English words like bill, task, BP, ml, names). Transcribe accurately in natural Malayalam script, keeping spoken English words/names/numbers exact.'
+      : langPref === 'en'
+        ? 'The speaker is speaking English (possibly with Indian accent or Malayalam names). Transcribe cleanly in English.'
+        : 'The speaker may speak Kerala Malayalam, English, or mixed Malayalam-English (Manglish). Transcribe accurately in the spoken script (Malayalam script for Malayalam words, English letters for English words/names/numbers).';
+
+  const prompt = [
+    'Transcribe ONLY what the speaker actually said. Output plain transcript text with no quotes, no labels, no timestamps, no explanations, and no invented words.',
+    'If the clip is silent or unintelligible background noise, output an empty string.',
+    langInstruction,
+    hintLine,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  try {
+    const interaction = await audioAi.interactions.create({
+      model: 'gemini-3.5-transcribe',
+      input: [
+        {
+          type: 'audio',
+          data: audioBase64.trim(),
+          mime_type: safeMime,
+        },
+        {
+          type: 'text',
+          text: prompt,
+        },
+      ],
+      store: false,
+    });
+    const text = (interaction.output_text || '')
+      .replace(/^["'`]+|["'`]+$/g, '')
+      .trim();
+    const detectedLang: 'en' | 'ml' = /[\u0D00-\u0D7F]/.test(text) ? 'ml' : 'en';
+    return res.json({ text, lang: detectedLang });
+  } catch (err: unknown) {
+    const { status, message } = formatUpstreamError(err);
+    return res.status(status).json({ error: message });
+  }
+});
+
+app.post('/api/scooby/speak', async (req, res) => {
+  if (!audioAi) {
+    return res.status(503).json({
+      error: 'Natural voice is not configured (missing GEMINI_API_KEY).',
+    });
+  }
+  const { text, lang, voice, tone } = req.body ?? {};
+  if (typeof text !== 'string' || !text.trim()) {
+    return res.status(400).json({ error: 'Text is required.' });
+  }
+  const cleanText = text
+    .replace(/[*_`#>]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 900);
+  const chosenVoice =
+    typeof voice === 'string' && ALLOWED_SCOOBY_VOICES.has(voice) ? voice : 'Zephyr';
+  const languageCode = lang === 'ml' ? 'ml-IN' : 'en-IN';
+  const styleKey = typeof tone === 'string' && tone in VOICE_STYLE_MAP ? tone : 'warm';
+  const style = lang === 'ml' ? VOICE_STYLE_MAP[styleKey].ml : VOICE_STYLE_MAP[styleKey].en;
+
+  try {
+    const interaction = await audioAi.interactions.create({
+      model: 'gemini-3.8-flash-lite-tts',
+      input: [
+        {
+          type: 'text',
+          text: cleanText,
+          annotations: [
+            {
+              type: 'speech_metadata',
+              style,
+            },
+          ],
+        },
+      ],
+      response_format: { type: 'audio' },
+      generation_config: {
+        speech_config: [
+          {
+            language: languageCode,
+            voice: chosenVoice,
+          },
+        ],
+      },
+      store: false,
+    });
+
+    const audio = interaction.output_audio;
+    if (!audio?.data) {
+      return res.status(502).json({ error: 'No audio returned by TTS.' });
+    }
+    return res.json({
+      audioBase64: audio.data,
+      mimeType: audio.mime_type || 'audio/wav',
+      voice: chosenVoice,
+      tone: styleKey,
+    });
+  } catch (err: unknown) {
+    const { status, message } = formatUpstreamError(err);
+    return res.status(status).json({ error: message });
   }
 });
 

@@ -1,8 +1,7 @@
 import { Meadow } from './Meadow';
-import { MetricArt } from './MetricArt';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Bell, Box, ListChecks, Target, Sprout,
+  Bell, Target, Sprout,
   BookOpen,
   Calendar,
   Check,
@@ -20,7 +19,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Star,
-  ListChecks, MapPin, CalendarDays, ChartPie, VolumeX, Flower2, Box, ArrowUpRight, X,
+  ListChecks, MapPin, CalendarDays, ChartPie, VolumeX, Flower2, ArrowUpRight, X,
   Timer,
   Volume2,
   Wallet,
@@ -319,6 +318,8 @@ export function CalmTodayView({
   const topThree = calm.tasks.filter((t) => t.topThree);
   const laterToday = calm.tasks.filter((t) => !t.topThree);
   const doneCount = calm.tasks.filter((t) => t.done).length;
+  const tasksPct = calm.tasks.length ? Math.round((doneCount / calm.tasks.length) * 100) : 0;
+  const unpaid = calm.bills.filter((b) => !b.paid);
 
   const topLeft = topThree.filter((t) => !t.done).length;
   const habitsDoneToday = calm.habits.filter((h) => h.weekDone[6]).length;
@@ -348,7 +349,7 @@ export function CalmTodayView({
         ...c.tasks,
       ],
     }));
-    setNewTaskTitle(''); setTaskFilter('All'); setAddingTask(false);
+    setNewTaskTitle('');
     toast('Task added to Today');
   };
 
@@ -512,11 +513,8 @@ export function CalmTodayView({
           </button>
           <Breeze toast={toast} />
           <button type="button" onClick={() => onNavigateTab('journal')} aria-label="Focus garden" title="Focus garden"><Flower2 /></button>
-          {onOpen3DWorld && (
-            <button type="button" onClick={onOpen3DWorld} aria-label="Open 3D World" title="Open 3D World"><Box /></button>
-          )}
         </div>
-      </section>
+      </div>
 
       {/* Daily Completion % Overview Card */}
       {sectionOn('completionPct') && (
@@ -669,8 +667,23 @@ export function CalmTodayView({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         {sectionOn('upcomingBills') && (
-          <button type="button" onClick={() => onNavigateTab('money')}>
-            <Wallet /><span>Upcoming bills<small>{unpaid.length ? `${unpaid.length} unpaid · $${unpaid[0].amount} next` : 'All paid'}</small></span><ArrowUpRight />
+          <button
+            type="button"
+            onClick={() => onNavigateTab('money')}
+            className="calm-card p-4 text-left bg-gradient-to-br from-amber-50 to-white dark:from-amber-950/25 dark:to-slate-900 hover:border-amber-300/70 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+              <span className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-xl bg-amber-100 dark:bg-amber-900/50 flex items-center justify-center">
+                  <Wallet className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                </span>
+                Upcoming bills
+              </span>
+              <ArrowUpRight className="w-4 h-4 opacity-60" />
+            </div>
+            <div className="mt-2.5 flex items-baseline gap-1.5 text-sm font-medium text-slate-900 dark:text-slate-100">
+              <span>{unpaid.length ? `${unpaid.length} unpaid · $${unpaid[0].amount} next` : 'All paid'}</span>
+            </div>
           </button>
         )}
 
@@ -1169,54 +1182,6 @@ export function CalmTodayView({
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 {enabled('mood') && (        <CalmCard>
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
-                <Bell className="w-4 h-4 text-rose-500" />
-                Needs attention
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {attentionItems.length} things from Money, Family &amp; Plans
-              </p>
-            </div>
-            <span className="text-xs font-semibold text-slate-500">
-              {attentionItems.filter((a) => !doneAttention[a.id]).length} left
-            </span>
-          </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {attentionItems.map((a) => {
-              const isDone = doneAttention[a.id];
-              return (
-                <div key={a.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: a.color }} />
-                    <div className="min-w-0">
-                      <div className={`text-sm font-medium truncate ${isDone ? 'line-through text-slate-400' : 'text-slate-900 dark:text-slate-100'}`}>
-                        {a.label}
-                      </div>
-                      <div className="text-[11px] text-slate-400">{a.meta}</div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDoneAttention((p) => ({ ...p, [a.id]: !p[a.id] }));
-                      toast(isDone ? 'Restored' : `${a.label} marked ${a.action.toLowerCase()}`);
-                    }}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-semibold shrink-0 transition-colors cursor-pointer ${
-                      isDone
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
-                    }`}
-                  >
-                    {isDone ? 'Done ✓' : a.action}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </CalmCard>
-        <CalmCard>
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">
