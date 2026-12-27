@@ -1,0 +1,47 @@
+.kin{container-type:inline-size}
+.kin-sky{position:relative;isolation:isolate;overflow:hidden;border-radius:26px;color:white;background:radial-gradient(ellipse at 90% 75%,#ffc093,transparent 49%),linear-gradient(115deg,#25296b,#5844bd 50%,#ca83d8);box-shadow:0 14px 32px -19px #55339a99}
+.kin-sky>svg{position:absolute;bottom:0;right:0;height:106%;max-width:60%;z-index:-1}
+.kin-sky>div{padding:clamp(20px,4cqw,38px)}
+.kin-sky h1{font:500 clamp(36px,6cqw,52px)/1.15 var(--font-serif);letter-spacing:-.04em}
+.kin-sky p{font-size:14px;margin:6px 0 22px}
+.kin button{cursor:pointer;transition:scale .2s,box-shadow .2s,background-color .2s}
+.kin button:active{scale:.96}
+.kin button:focus-visible{outline:3px solid #479aff;outline-offset:2px}
+.kin-sky button,.kin nav button,.kin-quick button{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:650}
+.kin-sky button{padding:0 14px;height:42px;border-radius:24px;background:white;color:#42339e}
+.kin-sky button+button{background:#232068b8;border:1px solid #ffffff66;color:white;margin-left:6px}
+.kin-sky button svg,.kin nav svg{width:18px}
+.kin nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--calm-card);border-radius:19px;padding:5px;margin:16px 0;box-shadow:0 4px 16px #3119560d}
+.kin nav button{height:48px;border-radius:14px}
+.kin nav button[aria-pressed=true]{background:linear-gradient(120deg,#5254eb,#823dc7);color:white;box-shadow:0 5px 10px #4b22bf35}
+.kin-quick{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px}
+.kin-quick button{--t:#7963ef;justify-content:start;background:linear-gradient(115deg,color-mix(in srgb,var(--t) 10%,var(--calm-card)),var(--calm-card));padding:15px;border-radius:19px;text-align:left;border:1px solid color-mix(in srgb,var(--t) 18%,transparent)}
+.kin-quick button:nth-child(2){--t:#0da88e}
+.kin-quick button:last-child{--t:#ea5184}
+.kin-quick svg:first-child{background:linear-gradient(140deg,color-mix(in srgb,var(--t) 66%,white),var(--t) 70%);color:white;width:40px;height:40px;padding:9px;border-radius:14px;box-shadow:0 5px 10px color-mix(in srgb,var(--t) 24%,transparent),inset 0 2px 2px #fff5;flex-shrink:0}
+.kin-quick svg:last-child{margin-left:auto;width:16px;color:var(--t)}
+.kin-quick span{font-size:12px;font-weight:500}
+.kin-quick b{display:block;font-size:15px}
+.kin-body{animation:kin-show .35s ease-out;overflow-wrap:anywhere}
+.kin-body .calm-card{min-width:0;border-radius:22px}
+.kin-body :is(input:not([type=checkbox]),select){min-width:0;min-height:42px}
+.kin-body form button{min-height:40px}
+.kin-cloud{animation:kin-slide 9s ease-in-out infinite alternate}
+.kin-heart{transform-origin:197px 100px;animation:kin-beat 3s ease-in-out infinite}
+@keyframes kin-slide{to{translate:18px -4px}}
+@keyframes kin-beat{40%,60%{scale:1.13}50%{scale:1}}
+@keyframes kin-show{from{opacity:.3;translate:0 7px}}
+@media(hover:hover){.kin-quick button:hover,.kin-sky button:hover{scale:1.025;box-shadow:0 7px 20px #51217424}}
+@container(max-width:650px){
+.kin-sky>svg{width:64%;max-width:none;height:auto;right:-4%}
+.kin-sky p{font-size:12px;margin:4px 0 14px}
+.kin-sky button{display:flex;font-size:12px;padding:0 12px;height:37px}
+.kin-sky button+button{margin:6px 0 0}
+.kin nav button{flex-direction:column;gap:0;font-size:11px;height:51px}
+.kin-quick{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kin-quick button{padding:11px;gap:6px}
+.kin-quick button:last-child{grid-column:span 2}
+.kin-quick svg:first-child{width:34px;height:34px;padding:7px;border-radius:11px}
+.kin-body .calm-card{padding:15px}
+}
+@media(prefers-reduced-motion:reduce){.kin *{animation:none!important;transition:none!important}}

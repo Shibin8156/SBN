@@ -61,6 +61,7 @@ import { ensureUserProfile, loadCloudWorkspaces, saveCloudWorkspace } from './li
 import { LifeCareLogo, SheetModal, UndoToast } from './components/UiPrimitives';
 import { EntryFormModal, type EntryKind, type EntryModalState } from './components/EntryForms';
 import { HomeView, type ScreenRoute } from './components/HomeView';
+import { DiaryPanel } from './components/calm/DiaryPanel';
 import { DashboardView } from './components/DashboardView';
 import { SectionReportView } from './components/SectionReportView';
 import { BladderReportsView, DiaryHistoryView, PatternsView } from './components/BladderViews';
@@ -633,7 +634,10 @@ export default function App() {
 
   const renderLifeCare = () => (
     <div className="space-y-4 animate-view">
-      {/* LifeCare quick sub-navigation bar */}
+      {uiMode === 'calm' ? (
+        <DiaryPanel route={lcRoute} onNavigate={setLcRoute} store={store}
+          selectedDate={selectedDate} onChangeDate={setSelectedDate} onLog={kind => openEdit(kind)} />
+      ) : (
       <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
         {[
           { id: 'home', label: 'Home' },
@@ -662,10 +666,10 @@ export default function App() {
           );
         })}
       </div>
+      )}
 
-      {/* Preserve comfortable single-column clinical reading width inside LifeCare */}
-      <div className="max-w-[680px]">
-        {lcRoute === 'home' && (
+      <div className={uiMode === 'calm' ? 'diary-page' : 'max-w-[680px]'} key={lcRoute}>
+        {uiMode !== 'calm' && lcRoute === 'home' && (
           <HomeView
             store={store}
             selectedDate={selectedDate}
@@ -768,6 +772,7 @@ export default function App() {
         )}
         {lcRoute === 'health-charts' && (
           <HealthChartsView
+            initialDate={uiMode === 'calm' ? selectedDate : undefined}
             store={store}
             onBack={() => setLcRoute('home')}
             onSaveSediment={(sed: SedimentRow) => {

@@ -1,3 +1,4 @@
+import './TodayPolish.css';
 import React, { useState } from 'react';
 import { AnimatePresence, motion, useScroll, useSpring, useReducedMotion } from 'motion/react';
 import {
@@ -34,7 +35,8 @@ import type { User } from 'firebase/auth';
 import type { CalmLifeState, CalmTabKey } from '../../lib/calmLifeTypes';
 import type { LifeCareStore } from '../../lib/types';
 import type { EntryKind } from '../EntryForms';
-import { CalmTodayView } from './CalmTodayView';
+import './HomeSettings.css';
+import { DASHBOARD_TOGGLES, CalmTodayView } from './CalmTodayView';
 import { CalmCalendarView } from './CalmCalendarView';
 import { CalmPlansView } from './CalmPlansView';
 import { CalmHealthView } from './CalmHealthView';
@@ -48,7 +50,8 @@ import { CalmHomeVehicleView } from './CalmHomeVehicleView';
 import { CalmNotesVaultView } from './CalmNotesVaultView';
 import { CalmAssistantDrawer } from './CalmAssistantDrawer';
 import { ScoobyAssistantOverlay } from './ScoobyAssistantOverlay';
-import './LifeNavigation.css';
+import { prepareScoobyVoice } from '../../lib/scoobySpeech';
+import { ScoobyMiniOrb } from './ScoobyOrb';
 
 interface Props {
   calm: CalmLifeState;
@@ -76,9 +79,9 @@ interface Props {
 const NAV_ITEMS: Array<{ key: CalmTabKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { key: 'today', label: 'Today', icon: Home },
   { key: 'calendar', label: 'Calendar', icon: Calendar },
-  { key: 'plans', label: 'Plans', icon: Compass },
   { key: 'health', label: 'Health', icon: HeartPulse },
   { key: 'money', label: 'Money', icon: Wallet },
+  { key: 'plans', label: 'Plans', icon: Compass },
   { key: 'family', label: 'Family', icon: Users },
   { key: 'reading', label: 'Reading', icon: BookOpen },
   { key: 'journal', label: 'Journal', icon: Feather },
@@ -138,7 +141,7 @@ export function CalmAppShell({
   lifeCareContent,
   toast,
 }: Props) {
-  const [activeTab, setActiveTab] = useState<CalmTabKey>('today');
+  const [activeTab, setActiveTab] = useState<CalmTabKey>(() => location.hash === '#journal' ? 'journal' : location.hash === '#plans' ? 'plans' : location.hash === '#notes' ? 'notes' : location.hash === '#home' ? 'home' : location.hash === '#docs' ? 'docs' : location.hash === '#reading' ? 'reading' : location.hash === '#family' ? 'family' : location.hash === '#money' ? 'money' : 'today');
   const [healthMode, setHealthMode] = useState<'wellness' | 'lifecare'>('wellness');
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -147,6 +150,11 @@ export function CalmAppShell({
   const [worldOpen, setWorldOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [scoobyOpen, setScoobyOpen] = useState(false);
+  const openScooby = () => {
+    // Unlock speech on the opening tap, before the phone needs the mic.
+    prepareScoobyVoice();
+    setScoobyOpen(true);
+  };
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
   const reducedMotion = useReducedMotion();
   const { scrollYProgress } = useScroll();
@@ -197,6 +205,14 @@ export function CalmAppShell({
     toast('Task added to today');
   };
 
+  const enabled=(key:string)=>Reflect.get(calm.dashboardSections||{},key)!==false;
+  const visible=(item:{key:string})=>item.key==='today'||enabled('nav-'+item.key);
+  function switchRow(key:string,label:string){
+    return <button key={key} role="switch" aria-checked={enabled(key)} onClick={()=>{
+      if(key==='nav-'+activeTab)navigate('today');
+      onUpdateCalm(c=>({...c,dashboardSections:{...c.dashboardSections!,[key]:!enabled(key)}}));
+    }}>{label}<i/></button>
+  }
   const activeLabel = NAV_ITEMS.find((i) => i.key === activeTab)?.label || 'Today';
 
   const goHome = () => navigate('today');
@@ -206,39 +222,71 @@ export function CalmAppShell({
   const themeLabel = isDark ? 'Switch to light mode' : 'Switch to dark mode';
 
   return (
-    <div className="life-shell">
-      <motion.div aria-hidden="true" style={{ scaleX: reducedMotion ? scrollYProgress : scaleX }} className="life-scroll-progress" />
-      <aside className="life-rail">
-        <LifeBrand onHome={goHome} />
-        <nav aria-label="Main" className="life-rail-nav">
-          {NAV_ITEMS.map(({ key, label, icon: Icon }) => (
-            <React.Fragment key={key}>
-              {key === 'family' && <div className="life-nav-divider"><span>Personal</span></div>}
-              <button
-                className="life-nav-link"
-                type="button"
-                onClick={() => navigate(key)}
-                title={label}
-                aria-label={label}
-                aria-current={activeTab === key ? 'page' : undefined}
-              >
-                {activeTab === key && (
-                  <motion.span
-                    className="life-nav-highlight"
-                    layoutId="calmActiveNav"
-                    transition={{ type: 'spring', stiffness: 490, damping: 38 }}
-                  />
-                )}
-                <Icon className="life-nav-symbol" />
-                <span className="life-nav-label">{label}</span>
-              </button>
-            </React.Fragment>
-          ))}
-        </nav>
-        <div className="life-rail-footer">
-          <button type="button" className="life-nav-link" onClick={openSettings} title="Settings" aria-label="Settings">
-            <Settings className="life-nav-symbol" />
-            <span className="life-nav-label">Settings</span>
+    <div
+      className="polished-shell min-h-screen transition-colors duration-200"
+      style={{ backgroundColor: 'var(--calm-canvas)', color: 'var(--text)' }}
+    >
+      {/* Razor-thin top scroll progress hairline */}
+      <motion.div
+        aria-hidden="true"
+        style={{ scaleX }}
+        className="fixed top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-blue-500 via-indigo-500 to-emerald-400 origin-left z-50 pointer-events-none"
+      />
+      {/* ===== Desktop Slim Left Sidebar ===== */}
+      <aside className="hidden md:flex fixed left-0 top-0 bottom-0 w-[68px] z-40 flex-col items-center justify-between py-3 bg-white/95 dark:bg-slate-900/95 border-r border-slate-200/80 dark:border-slate-800 backdrop-blur-md">
+        <div className="flex flex-col items-center gap-2 w-full min-h-0 flex-1 overflow-y-auto no-scrollbar">
+          <button
+            type="button"
+            onClick={() => setQuickAddOpen(true)}
+            className="w-10 h-10 shrink-0 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/25 flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer mb-1"
+            title="Quick add"
+            aria-label="Quick add"
+          >
+            <Plus className="w-5 h-5" strokeWidth={2.5} />
+          </button>
+
+          <nav className="flex flex-col items-center gap-1 w-full px-2">
+            {NAV_ITEMS.filter(visible).map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => navigate(item.key)}
+                  className={`group relative w-10 h-10 shrink-0 rounded-2xl flex items-center justify-center transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-blue-600 dark:text-blue-400'
+                      : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                  aria-current={isActive ? "page" : undefined} title={item.label}
+                  aria-label={item.label}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="calmActiveNav"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-2xl bg-blue-50 dark:bg-blue-950/70 shadow-xs"
+                    />
+                  )}
+                  <Icon className="relative z-10 w-[19px] h-[19px]" />
+                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all absolute left-14 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg">
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="flex flex-col items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            title={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
           <button
             type="button"
@@ -253,48 +301,62 @@ export function CalmAppShell({
         </div>
       </aside>
 
-      <main className="life-main">
-        <header className="life-toolbar">
-          <div className="life-toolbar-inner">
-            <LifeBrand onHome={goHome} />
-            <div className="life-page-label">
-              <strong>{activeLabel}</strong>
-              <TodayDate />
-            </div>
-            <div className="life-actions">
-              <button type="button" className="life-tool life-desktop-tool" onClick={() => setNotesOpen(true)} aria-label="Scratchpad" title="Scratchpad">
-                <StickyNote />
-              </button>
-              <button type="button" className="life-tool life-desktop-tool" onClick={() => setWorldOpen(true)} aria-label="3D World" title="3D World">
-                <Box />
-              </button>
-              <button type="button" className="life-tool life-desktop-tool" onClick={() => setAssistantOpen(true)} aria-label="Assistant" title="Assistant">
-                <Sparkles />
-              </button>
-              <button type="button" className="life-tool" onClick={onToggleTheme} aria-label={themeLabel} title={themeLabel}>
-                {isDark ? <Sun /> : <Moon />}
-              </button>
-              <button type="button" className="life-tool life-mobile-tool" onClick={openSettings} title="Settings" aria-label="Settings">
-                <Settings />
-              </button>
-              <button
-                type="button"
-                onClick={() => setScoobyOpen(true)}
-                className="life-tool life-voice"
-                aria-label="Open SCOOBY voice assistant"
-                title="SCOOBY Voice (Alt+S)"
-              >
-                <AudioLines />
-              </button>
-              <button type="button" className="life-tool life-quick" onClick={() => setQuickAddOpen(true)} aria-label="Quick add" title="Quick add">
-                <Plus />
-                <span>Quick add</span>
-              </button>
-            </div>
-          </div>
-        </header>
-        <div className="life-content">
-          <AnimatePresence mode="wait" initial={false}>
+      {/* ===== Mobile Compact Top App Bar (< md) ===== */}
+      <header className="md:hidden sticky top-0 z-30 h-13 px-4 flex items-center justify-between bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => navigate('today')}
+            className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0"
+            aria-label="Home"
+          >
+            <Home className="w-3.5 h-3.5" />
+          </button>
+          <span className="font-serif-editorial text-lg font-medium truncate text-slate-900 dark:text-white">
+            {activeLabel}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={openScooby}
+            className="h-9 px-3 rounded-full bg-gradient-to-r from-sky-600 to-teal-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+            aria-label="Open SCOOBY voice assistant"
+          >
+            <ScoobyMiniOrb active={scoobyOpen} />
+            <span>SCOOBY</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setQuickAddOpen(true)}
+            className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-sm"
+            aria-label="Quick add"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300"
+            aria-label="Toggle theme"
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300"
+            aria-label="Settings"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* ===== Main Content Area ===== */}
+      <main className="md:pl-[68px] pb-24 md:pb-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-7 lg:px-10 pt-5 sm:pt-7">
+          <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
               initial={{ opacity: 0, y: 7 }}
@@ -308,7 +370,7 @@ export function CalmAppShell({
                   onUpdateCalm={onUpdateCalm}
                   onNavigateTab={navigate}
                   onAddWaterGlass={onAddWaterGlass}
-                  onOpen3DWorld={() => setWorldOpen(true)}
+
                   toast={toast}
                 />
               )}
@@ -340,7 +402,7 @@ export function CalmAppShell({
                 <CalmFamilyView calm={calm} onUpdateCalm={onUpdateCalm} toast={toast} />
               )}
               {activeTab === 'reading' && (
-                <CalmLibraryView calm={calm} onUpdateCalm={onUpdateCalm} toast={toast} />
+                <CalmLibraryView lifecare={lifecare} patch={onPatchLifeCare} calm={calm} onUpdateCalm={onUpdateCalm} toast={toast} />
               )}
               {activeTab === 'journal' && (
                 <CalmJournalView calm={calm} onUpdateCalm={onUpdateCalm} toast={toast} />
@@ -359,23 +421,73 @@ export function CalmAppShell({
         </div>
       </main>
 
-      <nav className="life-tabs" aria-label="Mobile navigation">
-        {NAV_ITEMS.filter(({ key }) => MOBILE_TABS.includes(key)).map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            type="button"
-            aria-current={activeTab === key ? 'page' : undefined}
-            onClick={() => navigate(key)}
-          >
-            {activeTab === key && <motion.span layoutId="lifeActiveTab" className="life-nav-highlight" transition={{ type: 'spring', stiffness: 510, damping: 39 }} />}
-            <Icon className="life-nav-symbol" />
-            <span className="life-nav-label">{label}</span>
-          </button>
-        ))}
+      {/* ===== Floating Bottom-Right SCOOBY, Assistant, Notes & 3D World Buttons (Desktop) ===== */}
+      <div className="hidden md:flex fixed bottom-5 right-5 z-30 items-center gap-2">
+        <button
+          type="button"
+          onClick={openScooby}
+          aria-label="Open SCOOBY voice assistant"
+          title="SCOOBY Voice (Alt+S)"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-gradient-to-r from-sky-600 via-cyan-600 to-teal-500 hover:brightness-105 text-white shadow-lg shadow-sky-600/30 text-xs font-semibold transition-transform hover:-translate-y-0.5 cursor-pointer whitespace-nowrap"
+        >
+          <ScoobyMiniOrb active={scoobyOpen} />
+          SCOOBY
+        </button>
+        <button
+          type="button"
+          onClick={() => setAssistantOpen(true)}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-105 text-white shadow-lg shadow-blue-600/25 text-xs font-semibold transition-transform hover:-translate-y-0.5 cursor-pointer"
+        >
+          <Sparkles className="w-4 h-4" />
+          Assistant
+        </button>
+
+
+
+
+
+
+
+
+        <button
+          type="button"
+          onClick={() => setNotesOpen(true)}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 transition-transform hover:-translate-y-0.5 cursor-pointer"
+        >
+          <StickyNote className="w-4 h-4 text-blue-600" />
+          Notes
+        </button>
+      </div>
+
+      {/* ===== Mobile Fixed Bottom Tab Bar (< md, 64px high) ===== */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 px-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 grid grid-flow-col auto-cols-fr items-center">
+        {([
+          { key: 'today', label: 'Today', icon: Home },
+          { key: 'calendar', label: 'Calendar', icon: Calendar },
+          { key: 'health', label: 'Health', icon: HeartPulse },
+          { key: 'money', label: 'Money', icon: Wallet },
+        ] as const).filter(visible).map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => navigate(item.key)}
+              aria-current={active ? "page" : undefined}
+              className={`flex flex-col items-center justify-center gap-0.5 h-12 rounded-xl transition-colors ${
+                active ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span className="text-[10px] font-semibold">{item.label}</span>
+            </button>
+          );
+        })}
         <button
           type="button"
           aria-expanded={mobileMoreOpen}
-          aria-current={moreActive ? 'page' : undefined}
+          aria-current={!['today','calendar','health','money'].includes(activeTab) ? "page" : undefined}
           onClick={() => setMobileMoreOpen(true)}
         >
           {moreActive && <motion.span layoutId="lifeActiveTab" className="life-nav-highlight" transition={{ type: 'spring', stiffness: 510, damping: 39 }} />}
@@ -406,10 +518,26 @@ export function CalmAppShell({
             aria-label="More sections"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">More</h2>
-              <button type="button" className="life-tool" aria-label="Close menu" onClick={() => setMobileMoreOpen(false)}><X /></button>
+            <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" />
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Explore your space</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Jump straight to any section</p>
+              </div>
+              <button type="button" onClick={() => setMobileMoreOpen(false)} aria-label="Close More" className="rounded-full px-3 py-2 text-sm text-slate-600 dark:text-slate-300">Close</button>
             </div>
+            <div className="grid grid-cols-4 gap-2" aria-label="Main sections">
+              {([
+                { key: 'today', label: 'Today', icon: Home },
+                { key: 'calendar', label: 'Calendar', icon: Calendar },
+                { key: 'health', label: 'Health', icon: HeartPulse },
+                { key: 'money', label: 'Money', icon: Wallet },
+              ] as const).filter(visible).map((it) => {
+                const Icon = it.icon;
+                return <button key={it.key} type="button" onClick={() => navigate(it.key)} aria-current={activeTab === it.key ? 'page' : undefined} className="flex flex-col items-center gap-1 rounded-2xl bg-slate-50 dark:bg-slate-800 p-2.5 text-xs font-semibold text-slate-700 dark:text-slate-100"><Icon className="h-5 w-5 text-blue-600" />{it.label}</button>;
+              })}
+            </div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">More sections</h3>
             <div className="grid grid-cols-4 gap-3">
               {([
                 { key: 'plans', label: 'Plans', icon: Compass, color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 dark:text-indigo-300' },
@@ -419,7 +547,7 @@ export function CalmAppShell({
                 { key: 'docs', label: 'Docs', icon: FileText, color: 'text-blue-600 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-300' },
                 { key: 'home', label: 'Home & Car', icon: Wrench, color: 'text-amber-600 bg-amber-50 dark:bg-amber-950/50 dark:text-amber-300' },
                 { key: 'notes', label: 'Notes', icon: BookMarked, color: 'text-teal-600 bg-teal-50 dark:bg-teal-950/50 dark:text-teal-300' },
-              ] as const).map((it) => {
+              ] as const).filter(visible).map((it) => {
                 const Icon = it.icon;
                 return (
                   <button
@@ -450,23 +578,23 @@ export function CalmAppShell({
                 <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Assistant</span>
               </button>
             </div>
-            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => navigate('health', 'lifecare')}
                 className="py-3 rounded-2xl bg-teal-600 text-white text-[11px] font-semibold"
               >
                 LifeCare
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMoreOpen(false);
-                  setWorldOpen(true);
-                }}
-                className="py-3 rounded-2xl bg-indigo-600 text-white text-[11px] font-semibold"
-              >
-                3D World
+
+
+
+
+
+
+
+
+
+
               </button>
               <button
                 type="button"
@@ -675,6 +803,21 @@ export function CalmAppShell({
               </button>
             </div>
 
+            <details className="prefs">
+              <summary>Customize · Home & navigation</summary>
+              <p>Hide shortcuts without deleting records. Today stays available.</p>
+              {switchRow('autoSky','Automatic sky · 6 am to 6 pm daylight')}
+              {!enabled('autoSky') && switchRow('daySky','Daylight instead of night')}
+              {switchRow('motion','Landscape animation')}
+              <details><summary>Home sections</summary>
+              {DASHBOARD_TOGGLES.map(t=>switchRow(t.key,t.label))}
+              {Object.entries({headline:'Priority summary',scores:'Status counters',steps:'Activity',readingTile:'Reading',tripTile:'Trips',timer:'Focus timer',attention:'Needs attention',habits:'Habits',mood:'Mood',week:'Weekly focus'}).map(([key,label])=>switchRow(key,label))}
+              </details>
+              <details><summary>Navigation shortcuts</summary>
+              {NAV_ITEMS.slice(1).map(t=>switchRow('nav-'+t.key,t.label))}
+              </details>
+              <button onClick={()=>onUpdateCalm(c=>({...c,dashboardSections:undefined}))}>Show all & restore automatic sky</button>
+            </details>
             <div className="space-y-3">
               <label className="block">
                 <span className="text-[11px] font-semibold text-slate-500">Display name</span>
@@ -867,7 +1010,6 @@ export function CalmAppShell({
         onClose={() => setScoobyOpen(false)}
         calm={calm}
         lifecare={lifecare}
-        todayIso={selectedDate}
         onUpdateCalm={onUpdateCalm}
         onRestoreCalm={onRestoreCalm}
         onPatchLifeCare={onPatchLifeCare}

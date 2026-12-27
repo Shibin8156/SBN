@@ -1,0 +1,55 @@
+.folio{container-type:inline-size}
+.folio> *+*{margin-top:16px}
+.folio-cover{position:relative;overflow:hidden;isolation:isolate;color:white;border-radius:25px;background:#0b2353;box-shadow:0 15px 30px -18px #1548b4ac}
+.folio-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 48%;z-index:-2;animation:doc-float 10s ease-in-out alternate infinite}
+.folio-cover:before{content:'';position:absolute;inset:0;background:linear-gradient(100deg,#071636 2%,#0b2661ee 29%,#14185822 75%);z-index:-1}
+.folio-spark{position:absolute;right:12%;top:12%;color:#fff6ba;text-shadow:0 0 14px white;font-size:27px;animation:doc-light 2.7s infinite alternate}
+.folio-copy{padding:clamp(20px,4cqw,38px)}
+.folio-copy small,.folio-copy button,.folio-row,.folio-row summary,.folio-row button{display:flex;align-items:center;gap:7px}
+.folio-copy small{font-size:10px;font-weight:700;color:#98f2ff;text-transform:uppercase;letter-spacing:.16em}
+.folio-copy h1{font:500 clamp(34px,5cqw,50px)/1.2 Georgia,serif;letter-spacing:-.04em;margin:9px 0 4px}
+.folio-copy p{font-size:13px;margin-bottom:20px;text-shadow:0 1px 4px #000}
+.folio button,.folio summary{cursor:pointer;transition:scale .2s,filter .2s}
+.folio button:hover{filter:brightness(1.1)}
+.folio button:active{scale:.96}
+.folio-copy svg,.folio-row svg{width:17px;height:17px}
+.folio-copy button{display:inline-flex;height:42px;border-radius:22px;background:white;color:#103988;padding:0 15px;font-size:13px;font-weight:650}
+.folio-copy button+button{background:#081d53bb;color:white;border:1px solid #ffffff77;margin-left:7px}
+.folio-scopes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.folio-scopes button{--tone:#3073ec;display:grid;grid-template-columns:auto 1fr;align-items:center;text-align:left;gap:0 12px;padding:16px;background:var(--calm-card);border:1px solid #758cb233;border-radius:19px;box-shadow:0 5px 14px #17274208;animation:doc-enter .4s ease-out backwards}
+.folio-scopes button:nth-child(2){--tone:#e28914;animation-delay:.05s}
+.folio-scopes button:nth-child(3){--tone:#ed4269;animation-delay:.1s}
+.folio-scopes button:nth-child(4){--tone:#8b4edb;animation-delay:.15s}
+.folio-scopes button[aria-pressed=true]{border-color:var(--tone);background:color-mix(in srgb,var(--tone) 13%,var(--calm-card));box-shadow:inset 0 0 0 1px var(--tone)}
+.folio-scopes svg{grid-row:span 2;width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--tone) 58%,white),var(--tone) 70%);color:white;padding:10px;box-shadow:0 5px 12px color-mix(in srgb,var(--tone) 25%,transparent),inset 0 2px 2px #fff6}
+.folio-scopes b{font:650 22px var(--font-display)}
+.folio-scopes span{font-size:12px;font-weight:550}
+.folio-tools{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px}
+.folio-tools>*{min-width:0}
+.folio-tools :is(input,select),.folio form :is(input:not([type=checkbox]),select){min-width:0;min-height:43px}
+.folio-tools select{background:var(--calm-card);font-size:13px;padding:0 9px;border-radius:13px;border:1px solid #8296b644}
+.folio-row{font-size:13px;flex-wrap:wrap}
+.folio-row details{position:relative;margin-left:auto;z-index:12}
+.folio-row summary,.folio-row button{min-height:38px;background:var(--calm-card);padding:0 11px;border-radius:15px}
+.folio-row details div{position:absolute;right:0;width:210px;background:var(--calm-card);box-shadow:0 10px 35px #0003;padding:14px;border-radius:17px}
+.folio-row details button{width:100%}
+.folio-row details button:hover{background:#6590ee22}
+.folio-row details p{font-size:11px}
+.folio-drawer,.folio-row details div{animation:doc-enter .32s ease-out}
+@keyframes doc-enter{from{opacity:.3;translate:0 7px}}
+@keyframes doc-light{to{opacity:.28;scale:.55;rotate:45deg}}
+@keyframes doc-float{to{transform:scale(1.055) translateY(-1%)}}
+@container(max-width:780px){
+.folio-tools{grid-template-columns:1fr 1fr auto}
+.folio-tools>div:first-child{grid-column:1/-1}
+.folio-scopes{gap:6px}
+.folio-scopes button{display:flex;flex-direction:column;text-align:center;padding:11px 2px;gap:3px;border-radius:16px}
+.folio-scopes span{font-size:11px}
+.folio-scopes svg{width:34px;height:34px;padding:8px;border-radius:11px}
+.folio-scopes b{font-size:19px}
+.folio-copy button{font-size:12px;padding:0 12px}
+.folio-copy p{font-size:12px}
+.folio form{overflow-wrap:anywhere}
+}
+@container(max-width:490px){.folio-tools{grid-template-columns:1fr 1fr}.folio-tools [role=group]{grid-column:1/-1;justify-self:start}.folio-tools [role=group] button{min-height:34px}}
+@media(prefers-reduced-motion:reduce){.folio *{animation:none!important;transition:none!important}}

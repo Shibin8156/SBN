@@ -1,0 +1,40 @@
+.moon{overflow:clip;--j:#dd5385}
+.moon-hero{border-radius:26px;position:relative;isolation:isolate;background:#171738;overflow:hidden;color:#fff;display:flex;align-items:center;height:clamp(200px,28vw,300px);box-shadow:0 12px 22px #10153330}
+.moon-hero>svg{position:absolute;width:min(100%,650px);height:100%;right:0;z-index:-2}
+.moon-hero:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#171738,#171738a8 35%,transparent 69%)}
+.moon-hero>div{margin-left:6%}
+.moon small{display:flex;align-items:center;gap:8px;font-size:10px;text-transform:uppercase;font-weight:750;letter-spacing:.14em;color:#ffdab6}
+.moon-hero h2{font:500 clamp(32px,4vw,54px)/1.1 Georgia;letter-spacing:-.045em;margin:9px 0}
+.moon-hero p{font-size:12px;color:#e6ddff}
+.moon button{cursor:pointer;transition:transform .22s,filter .22s}
+.moon button:hover{filter:brightness(1.1)}
+.moon button:active{transform:scale(.94)}
+.moon-hero button,.moon nav button,.j-prompt button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:15px;font-size:13px;font-weight:650}
+.moon-hero button{margin-top:18px;background:#fff0d8;color:#44275c;padding:0 17px}
+.moon-hero button svg,.j-prompt svg,.j-search svg{width:17px;height:17px}
+.moon nav{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.moon nav button{background:var(--calm-card);border:1px solid #8888ac30;padding:14px 4px}
+.moon nav button:nth-child(2){--j:#8661e6}.moon nav button:nth-child(3){--j:#398be6}.moon nav button:nth-child(4){--j:#13a483}
+.moon nav span{display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:var(--j);color:white;box-shadow:inset 0 3px 5px #ffffff55,0 5px 12px color-mix(in srgb,var(--j) 30%,transparent);transition:transform .24s}
+.moon nav button:hover span{transform:rotate(-8deg) translateY(-3px)}
+.moon nav button[aria-pressed=true]{background:color-mix(in srgb,var(--j) 16%,var(--calm-card));border-color:var(--j)}
+.j-prompt{display:grid;grid-template-columns:1fr 44px;align-items:center;gap:8px;background:linear-gradient(120deg,#342559,#503374 75%,#714279);border-radius:21px;padding:18px;color:white}
+.j-prompt h3{font:22px/1.2 Georgia;margin:9px 0 0}
+.j-prompt button{background:#ffffff18;color:#ffe1bd}
+.j-prompt button:last-child{justify-self:start;padding:0 12px;min-height:38px}
+.j-panel,.j-prompt h3{animation:j-in .38s both;overflow-wrap:anywhere}
+.moon input,.moon textarea{min-width:0;font-size:16px}
+.moon textarea{min-height:145px}
+.j-search{display:flex;align-items:center;gap:10px;padding:12px;background:var(--calm-canvas);border-radius:14px;margin-bottom:14px}
+.j-search input{flex:1}
+.moon form button{min-height:40px;min-width:40px}
+.moon :focus-visible{outline:2px solid #a587ff;outline-offset:2px}
+.j-star{animation:j-shine 2s infinite alternate}
+.j-glint{animation:j-wave 2.6s infinite alternate ease-in-out}
+.j-boat{animation:j-sail 6s infinite alternate ease-in-out}
+@keyframes j-sail{to{translate:14px -3px}}
+@keyframes j-wave{to{translate:-10px 0;opacity:.24}}
+@keyframes j-shine{to{opacity:.14}}
+@keyframes j-in{from{opacity:0;transform:translateY(7px)}}
+@media(max-width:650px){.moon nav{gap:6px}.moon nav button{flex-direction:column;font-size:12px;padding:11px 2px}}
+@media(prefers-reduced-motion:reduce){.moon *{animation:none!important;transition:none!important}}

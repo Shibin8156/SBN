@@ -1,6 +1,8 @@
+import { Meadow } from './Meadow';
+import { MetricArt } from './MetricArt';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Bell,
+  Bell, Box, ListChecks, Target, Sprout,
   BookOpen,
   Calendar,
   Check,
@@ -196,7 +198,7 @@ function Schedule({ blocks, onCalendar, nowHour }: {
   );
 }
 
-const DASHBOARD_TOGGLES: Array<{ key: DashboardSectionKey; label: string }> = [
+export const DASHBOARD_TOGGLES: Array<{ key: DashboardSectionKey; label: string }> = [
   { key: 'schedule', label: "Today's schedule" },
   { key: 'tasks', label: 'Pending tasks' },
   { key: 'healthReminders', label: 'Health reminders' },
@@ -218,7 +220,7 @@ interface Props {
   onUpdateCalm: (updater: (prev: CalmLifeState) => CalmLifeState) => void;
   onNavigateTab: (tab: CalmTabKey, subHealth?: 'wellness' | 'lifecare') => void;
   onAddWaterGlass: () => void;
-  onOpen3DWorld?: () => void;
+
   toast: (msg: string) => void;
 }
 
@@ -235,7 +237,7 @@ export function CalmTodayView({
   onUpdateCalm,
   onNavigateTab,
   onAddWaterGlass,
-  onOpen3DWorld,
+
   toast,
 }: Props) {
 
@@ -244,34 +246,42 @@ export function CalmTodayView({
   const [focusSeconds, setFocusSeconds] = useState(25 * 60);
   const [focusRunning, setFocusRunning] = useState(false);
   const [doneAttention, setDoneAttention] = useState<Record<string, boolean>>({});
-
+  const [clock,setClock]=useState(()=>new Date());
+  const [expanded,setExpanded]=useState(false);
+  useEffect(()=>{
+    const tick=()=>setClock(new Date());
+    const timer=window.setInterval(tick,15000);
+    document.addEventListener('visibilitychange',tick);
+    return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick)};
+  },[]);
+  const enabled=(key:string)=>Reflect.get(calm.dashboardSections||{},key)!==false;
+  const moonlit=enabled('autoSky') ? clock.getHours()<6 || clock.getHours()>=18 : !enabled('daySky');
+  const [paused,setPaused]=useState(false);
+  const still=paused||!enabled('motion');
 
   const [topBurst, setTopBurst] = useState(0);
   const [waterBurst, setWaterBurst] = useState(0);
-  const [showCustomize, setShowCustomize] = useState(false);
 
   const sectionOn = (key: DashboardSectionKey) => calm.dashboardSections?.[key] !== false;
-  const toggleSection = (key: DashboardSectionKey) => {
-    onUpdateCalm((c) => ({
-      ...c,
-      dashboardSections: {
-        ...(c.dashboardSections || {} as Record<DashboardSectionKey, boolean>),
-        [key]: c.dashboardSections?.[key] === false,
-      },
-    }));
-  };
-  const completion = useMemo(() => computeDashboardCompletion(calm), [calm]);
 
-  const todayIso = new Date().toISOString().slice(0,10);
-  const [paused,setPaused]=useState(false);
-  const [taskFilter,setTaskFilter]=useState<'All'|'Open'|'Done'>('All');
-  const [addingTask,setAddingTask]=useState(false);
-  const [clock,setClock]=useState(()=>new Date());
-  useEffect(()=>{
-    const id=window.setInterval(()=>setClock(new Date()),60000);
-    return ()=>window.clearInterval(id);
-  },[]);
+  const completion=computeDashboardCompletion(calm);
+  const todayIso=clock.toLocaleDateString('sv-SE');
+  const dayLabel=clock.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
   const greeting=clock.getHours()<12?'Good morning':clock.getHours()<18?'Good afternoon':'Good evening';
+  const hm=clock.toTimeString().slice(0,5);
+  const trip=calm.trips.filter(t=>t.date>=todayIso).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  const agenda=[
+    ...calm.events.filter(e=>e.date===todayIso && !e.done).map(e=>({title:e.title,time:e.time||'',source:'Calendar',id:e.id})),
+    ...(calm.routineItems||[]).filter(r=>['pending','postponed'].includes(r.status)).map(r=>({title:r.title,time:r.time,source:'Routine',id:r.id}))
+  ].sort((a,b)=>(a.time||'z').localeCompare(b.time||'z'));
+  const next=agenda.find(a=>a.time>=hm) || agenda.find(a=>!a.time) || agenda.at(-1);
+  const minutes=(t:string)=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
+  const elapsed=minutes(hm);
+  const wait=next?.time?minutes(next.time)-elapsed:0;
+  const countdown=wait>0?[Math.floor(wait/60)?Math.floor(wait/60)+'h':'',wait%60?wait%60+'m':''].filter(Boolean).join(' ')+' left':'';
+  const angle=(m:number)=>135+m/1440*270;
+  const label=(time:string)=>!time?'Any time':time<hm?'Earlier':time===hm?'Now':'Up next';
+
   // Timer tick
   useEffect(() => {
     if (!focusRunning) return;
@@ -377,10 +387,6 @@ export function CalmTodayView({
   const focusMm = String(Math.floor(focusSeconds / 60)).padStart(2, '0');
   const focusSs = String(focusSeconds % 60).padStart(2, '0');
 
-
-
-
-
   const attentionItems = [
     { id: 'att1', label: 'Water Minty', meta: '1 day late', action: 'Watered', color: '#10b981' },
     { id: 'att2', label: 'Water Fernanda', meta: '1 day late', action: 'Watered', color: '#10b981' },
@@ -389,45 +395,114 @@ export function CalmTodayView({
     { id: 'att5', label: 'Call Leo', meta: '7 days since you spoke', action: 'Called', color: '#ec4899' },
   ];
 
-  const daysShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const outstanding = calm.tasks.length - doneCount;
-  const firstName = calm.profileName.trim().split(/\s+/)[0];
-  const upcomingTrip = calm.trips.filter(t => t.date >= todayIso).sort((a, b) => a.date.localeCompare(b.date))[0];
-  const unpaid = calm.bills.filter(b => !b.paid);
-  const shownTasks = [...topThree, ...laterToday].filter(t =>
-    taskFilter === 'All' || (taskFilter === 'Open' ? !t.done : t.done)
-  );
+  const daysShort = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 
   return (
-    <div className="life-today">
-      <section className={`life-hero${paused ? ' is-still' : ''}`}>
-        <LakeScene />
-        <div className="life-welcome">
-          {sectionOn('completionPct') && (
-            <button type="button" className="life-completion" onClick={() => jumpTo('life-habits')}
-              title={`${completion.done} of ${completion.total} tasks, habits and routine items done. View habits`}>
-              <ProgressRing value={completion.pct} max={100} size={23} stroke={3}
-                color="#ffdb88" trackColor="rgba(255,255,255,.25)" />
-              <span>{completion.pct}% complete</span>
-              <span className="life-hero-rule" />
-              <span>{habitsDoneToday}/{calm.habits.length} habits</span>
-            </button>
-          )}
-          <h1>{greeting}{firstName && <>, <em>{firstName}</em></>}</h1>
-          {sectionOn('tasks') && (
-            <p>{outstanding
-              ? `You have ${outstanding} ${outstanding === 1 ? 'task' : 'tasks'} left${topLeft ? `, including ${topLeft} ${topLeft === 1 ? 'priority' : 'priorities'}` : ' for today'}.`
-              : calm.tasks.length ? 'All your tasks are done for today.' : 'Your task list is clear for today.'}</p>
-          )}
-          <div className="life-intents">
-            <button type="button" onClick={() => {
-              if (!focusRunning) setFocusRunning(true);
-              jumpTo('life-focus');
-            }}>
-              {focusRunning ? <Timer /> : <Play fill="currentColor" />}
-              {focusRunning ? `${focusMm}:${focusSs}` : focusSeconds < focusTotal ? 'Resume focus' : 'Start focus'}
-            </button>
-            <button type="button" onClick={() => onNavigateTab('plans')}><ListChecks /> Daily routine</button>
+    <div className="today-polish space-y-5 pb-10">
+      {/* ===== 1. Scenic home and agenda ===== */}
+      <div className="today-sky relative overflow-hidden rounded-[28px] border border-sky-200/70 dark:border-slate-700/70 shadow-[0_18px_50px_-24px_rgba(37,99,235,0.28)]">
+        <div
+          data-moonlit={moonlit} data-still={still} className="today-land px-5 relative sm:px-8 pt-6 pb-8 sm:pb-10"
+          style={{
+            background:
+              'linear-gradient(180deg, #59a9f8 0%, #83c9fb 42%, #fbe5a2 82%, #f8c48b 100%)',
+          }}
+        >
+          <Meadow />
+
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="today-greeting max-w-lg text-white">
+              <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-wider text-white/90 uppercase">
+                <span className="w-2 h-2 rounded-full bg-emerald-300" />
+                <span>LIVE · {dayLabel}</span>
+                <button type="button" className="sky-playback" onClick={() => setPaused(v => !v)}
+                  title={still ? 'Resume scenery' : 'Pause scenery'} aria-label={still ? 'Resume scenery' : 'Pause scenery'}>
+                  {still ? <Play size={13} /> : <Pause size={13} />}
+                </button>
+              </div>
+              <h1 className="font-serif-editorial text-4xl sm:text-[52px] leading-[1.03] font-medium mt-2 tracking-tight drop-shadow-sm">
+                {greeting}, {calm.profileName}.
+              </h1>
+{enabled('headline') && (              <p className="mt-2 text-sm sm:text-[15px] text-white/95 font-medium">
+                {topLeft > 0
+                  ? `${topLeft} of your top three to go. You've got this.`
+                  : 'All top three finished today. Nice calm momentum.'}
+              </p>)}
+
+              {/* 3 frosted status chips with slim inner progress lines */}
+{enabled('scores') && (              <div className="today-scores mt-4 flex flex-wrap gap-2.5">
+                <div className="rounded-2xl bg-white/22 backdrop-blur-md border border-white/30 px-3.5 py-2 min-w-[96px]">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-white/80"><ListChecks /> Left</div>
+                  <div className="font-mono-num text-lg font-bold text-white leading-tight">
+                    {calm.tasks.length - doneCount}/{calm.tasks.length}
+                  </div>
+                  <div className="mt-1.5 h-1 rounded-full bg-white/25 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-white transition-all duration-500"
+                      style={{ width: `${Math.round((doneCount / Math.max(1, calm.tasks.length)) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/22 backdrop-blur-md border border-white/30 px-3.5 py-2 min-w-[96px]">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-white/80"><Target /> Focus</div>
+                  <div className="font-mono-num text-lg font-bold text-white leading-tight">
+                    {calm.focusSessionsToday}/{calm.focusGoalToday}
+                  </div>
+                  <div className="mt-1.5 h-1 rounded-full bg-white/25 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-amber-300 transition-all duration-500"
+                      style={{ width: `${Math.min(100, Math.round((calm.focusSessionsToday / Math.max(1, calm.focusGoalToday)) * 100))}%` }}
+                    />
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white/22 backdrop-blur-md border border-white/30 px-3.5 py-2 min-w-[96px]">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-white/80"><Sprout /> Habits</div>
+                  <div className="font-mono-num text-lg font-bold text-white leading-tight">
+                    {habitsDoneToday}/{calm.habits.length}
+                  </div>
+                  <div className="mt-1.5 h-1 rounded-full bg-white/25 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-emerald-300 transition-all duration-500"
+                      style={{ width: `${Math.round((habitsDoneToday / Math.max(1, calm.habits.length)) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              </div>)}
+
+            </div>
+            {sectionOn('schedule') && <div className="day-list">
+              <button aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+                <svg viewBox="0 0 280 280" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="daySpectrum" x1="0" y1="1" x2="1" y2="0">
+                      <stop stopColor="#74ffcc"/><stop offset=".55" stopColor="#45eaff"/><stop offset="1" stopColor="#c6acff"/>
+                    </linearGradient>
+                  </defs>
+                  <g fill="none" transform="rotate(135 140 140)">
+                    <circle cx="140" cy="140" r="129" stroke="#dbfaff90" strokeWidth="6" pathLength="128" strokeDasharray=".14 1.86" strokeDashoffset="0"/>
+                    <circle className="orbit-halo" cx="140" cy="140" r="136" stroke="url(#daySpectrum)" strokeDasharray="95 332"/>
+                    <circle cx="140" cy="140" r="115" stroke="#a0cbff45" strokeWidth="7" pathLength="100" strokeDasharray="75 100" strokeLinecap="round"/>
+                    <circle className="orbit-progress" cx="140" cy="140" r="115" stroke="url(#daySpectrum)" strokeWidth="7" pathLength="100" strokeDasharray={elapsed/1440*75+' 100'} strokeLinecap="round"/>
+                  </g>
+                  {[0,6,12,18,24].map(h=><g key={h} transform={'rotate('+angle(h*60)+' 140 140)'}>
+                    <text transform={'translate(238 140) rotate('+(-angle(h*60))+')'} textAnchor="middle" dy="4" fill="#cce6ff" fontSize="11">{String(h).padStart(2,'0')}</text>
+                  </g>)}
+                  {agenda.filter(a=>a.time).map(a=><circle key={a.source+a.id} transform={'rotate('+angle(minutes(a.time))+' 140 140)'} cx="255" cy="140" r="5" fill="#ffe396" stroke="#422c60" strokeWidth="2"/>)}
+                  <circle transform={'rotate('+angle(elapsed)+' 140 140)'} cx="255" cy="140" r="7" stroke="#26e4ff" strokeWidth="3" fill="white"/>
+                </svg>
+                <small>{next?label(next.time):'Today'} {next?.time && ' · '+next.time}</small>
+                <strong>{next?.title||'All clear'}</strong>
+                <em>{countdown||(!next?'No pending plans':next.time?'Local time · '+hm:'Choose a time')}</em>
+                <span>{expanded?'Close ↑':'Schedule · '+agenda.length+' ↓'}</span>
+              </button>
+              {expanded && <div>
+                {agenda.map(item=><button key={item.source+item.id} onClick={()=>onNavigateTab(item.source==='Calendar'?'calendar':'plans')}>
+                  <small>{item.time||'Any time'} · {item.source}</small>{item.title} ↗
+                </button>)}
+                <button onClick={()=>onNavigateTab('calendar')}>Open Calendar →</button>
+                <button onClick={()=>onNavigateTab('plans')}>Open Plans →</button>
+              </div>}
+            </div>}
           </div>
         </div>
         <div className="life-ambience">
@@ -443,129 +518,178 @@ export function CalmTodayView({
         </div>
       </section>
 
-      <div className="life-overview">
-        <h2>Daily overview</h2>
-        <button type="button" onClick={() => setShowCustomize(v => !v)} aria-expanded={showCustomize}>
-          <SlidersHorizontal /> Customize
-        </button>
-      </div>
-      {/* Customizable Dashboard Panel */}
-      {showCustomize && (
-        <CalmCard>
-          <div className="flex items-center justify-between gap-2 mb-3">
+      {/* Daily Completion % Overview Card */}
+      {sectionOn('completionPct') && (
+        <CalmCard className="today-progress flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <ProgressRing value={completion.pct} max={100} size={58} stroke={5} color="#10b981">
+              <span className="font-mono-num text-xs font-bold text-slate-900 dark:text-white">{completion.pct}%</span>
+            </ProgressRing>
             <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Customize Dashboard Sections</h2>
-              <p className="text-xs text-slate-500">Toggle any of the 14 sections to keep your dashboard calm and focused.</p>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Daily Completion</h2>
+              <p className="text-xs text-slate-500">
+                {completion.done} of {completion.total} tasks, habits &amp; routine items completed today
+              </p>
             </div>
-            <button type="button" onClick={() => setShowCustomize(false)} className="text-xs font-semibold text-blue-600 cursor-pointer">
-              Done
-            </button>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-            {DASHBOARD_TOGGLES.map((item) => {
-              const on = sectionOn(item.key);
-              return (
-                <button
-                  key={item.key} aria-pressed={on}
-                  type="button"
-                  onClick={() => toggleSection(item.key)}
-                  className={`px-3 py-2 rounded-xl border text-left text-xs font-medium flex items-center justify-between gap-2 transition cursor-pointer ${
-                    on
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200'
-                      : 'bg-slate-50 border-slate-200 text-slate-400 dark:bg-slate-900 dark:border-slate-800'
-                  }`}
-                >
-                  <span className="break-words">{item.label}</span>
-                  <span className="text-[10px] font-bold">{on ? 'ON' : 'OFF'}</span>
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            <button
+              type="button"
+              onClick={() => onNavigateTab('plans')}
+              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium cursor-pointer"
+            >
+              Daily Routine →
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('health', 'lifecare')}
+              className="px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 font-medium cursor-pointer"
+            >
+              Health Diary →
+            </button>
           </div>
         </CalmCard>
       )}
 
-      <div className="life-metrics">
+      {/* ===== 2. 5-Tile Quick Metric Strip (pure new site!) ===== */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         {sectionOn('waterStatus') && (
-          <Metric kind="water" value={calm.waterGlasses} goal={calm.waterGoalGlasses} label="Water"
-            hint="Add a glass of water" onClick={() => { onAddWaterGlass(); setWaterBurst(b => b + 1); }}>
-            <ConfettiBurst trigger={waterBurst} count={12} radius={41} />
-          </Metric>
+        <div className="relative calm-card calm-stagger calm-card-interactive p-4 flex flex-col justify-between bg-gradient-to-br from-sky-50 to-white dark:from-sky-950/35 dark:to-slate-900">
+          <ConfettiBurst trigger={waterBurst} count={8} radius={34} />
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-2 text-xs font-semibold text-sky-700 dark:text-sky-300">
+              <span className="w-7 h-7 rounded-xl bg-sky-100 dark:bg-sky-900/60 flex items-center justify-center animate-float-gentle">
+                <Droplets className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+              </span>
+              Water
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                onAddWaterGlass();
+                setWaterBurst((b) => b + 1);
+              }}
+              className="w-7 h-7 rounded-full bg-sky-600 hover:bg-sky-700 text-white flex items-center justify-center transition-transform hover:scale-110 active:scale-90 cursor-pointer"
+              title="Add 1 glass"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="mt-3 metric-level">
+            <span className="metric-illustration" aria-hidden="true"><MetricArt kind="water" /></span>
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-mono-num text-2xl font-bold text-slate-900 dark:text-white">
+                <AnimatedNumber value={calm.waterGlasses} />
+              </span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                of {calm.waterGoalGlasses} glasses
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 rounded-full bg-sky-100 dark:bg-sky-950 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-sky-500 progress-shimmer transition-all duration-500 ease-out"
+                style={{ width: `${Math.min(100, (calm.waterGlasses / calm.waterGoalGlasses) * 100)}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              {Math.max(0, calm.waterGoalGlasses - calm.waterGlasses)} more to go
+            </p>
+          </div>
+        </div>
         )}
-        <Metric kind="steps" value={calm.stepsToday} goal={calm.stepsGoal} label="Steps"
-          hint="View wellness" onClick={() => onNavigateTab('health', 'wellness')} />
-        <Metric kind="reading" value={currentBook?.currentPage ?? 0} goal={currentBook?.pages ?? 0} label="Reading"
-          hint={currentBook ? `${currentBook.title} · ${bookPct}% read` : 'Open reading'} onClick={() => onNavigateTab('reading')} />
-        {sectionOn('upcomingBills') && (
-          <Metric kind="budget" value={Math.round(leftToday)} goal={calm.dailyBudget} label="Budget left"
-            hint="View money and bills" onClick={() => onNavigateTab('money')} />
-        )}
+
+{enabled('steps') && (        <button
+          type="button"
+          onClick={() => onNavigateTab('health', 'wellness')}
+          className="calm-card calm-stagger calm-card-interactive p-4 text-left flex flex-col justify-between bg-gradient-to-br from-emerald-50 to-white dark:from-emerald-950/30 dark:to-slate-900 hover:border-emerald-300/70 transition-colors cursor-pointer"
+          style={{ animationDelay: '60ms' }}
+        >
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              <span className="w-7 h-7 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 flex items-center justify-center animate-float-gentle" style={{ animationDelay: '-1.2s' }}>
+                <Footprints className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              </span>
+              Steps
+            </span>
+            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+              {Math.round((calm.stepsToday / calm.stepsGoal) * 100)}%
+            </span>
+          </div>
+          <div className="mt-3 metric-level">
+            <span className="metric-illustration" aria-hidden="true"><MetricArt kind="steps" /></span>
+            <div className="font-mono-num text-2xl font-bold text-slate-900 dark:text-white">
+              <AnimatedNumber value={calm.stepsToday} format={(n) => Math.round(n).toLocaleString()} />
+            </div>
+            <div className="mt-2 h-1.5 rounded-full bg-emerald-100 dark:bg-emerald-950 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-emerald-500 progress-shimmer transition-all duration-500 ease-out"
+                style={{ width: `${Math.min(100, (calm.stepsToday / calm.stepsGoal) * 100)}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              {Math.max(0, calm.stepsGoal - calm.stepsToday).toLocaleString()} to your {calm.stepsGoal.toLocaleString()} goal
+            </p>
+          </div>
+        </button>)}
+
+{enabled('readingTile') && (        <button
+          type="button"
+          onClick={() => onNavigateTab('reading')}
+          className="calm-card calm-stagger calm-card-interactive p-4 text-left flex flex-col justify-between bg-gradient-to-br from-violet-50 to-white dark:from-violet-950/30 dark:to-slate-900 hover:border-violet-300/70 transition-colors cursor-pointer"
+          style={{ animationDelay: '120ms' }}
+        >
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-2 text-xs font-semibold text-violet-700 dark:text-violet-300">
+              <span className="w-7 h-7 rounded-xl bg-violet-100 dark:bg-violet-900/60 flex items-center justify-center animate-float-gentle" style={{ animationDelay: '-2.1s' }}>
+                <BookOpen className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+              </span>
+              Reading
+            </span>
+            <span className="text-[11px] font-semibold text-violet-600 dark:text-violet-400">+10p</span>
+          </div>
+          <div className="mt-3 metric-level">
+            <span className="metric-illustration" aria-hidden="true"><MetricArt kind="reading" /></span>
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-mono-num text-2xl font-bold text-slate-900 dark:text-white">
+                <AnimatedNumber value={bookPct} format={(n) => `${Math.round(n)}%`} />
+              </span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                of {currentBook?.pages ?? 0}
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 rounded-full bg-violet-100 dark:bg-violet-950 overflow-hidden">
+              <div className="h-full rounded-full bg-violet-500 progress-shimmer transition-all duration-500" style={{ width: `${bookPct}%` }} />
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              {currentBook?.title || 'The Lantern Keeper'}
+            </p>
+          </div>
+        </button>)}
       </div>
 
-      {(sectionOn('tasks') || sectionOn('schedule')) && (
-        <div className="life-columns">
-          {sectionOn('tasks') && (
-            <CalmCard id="life-tasks">
-              <div className="life-section-heading">
-                <h2><ListChecks /> My tasks</h2>
-                <button type="button" className="life-add" aria-label="Add task" aria-expanded={addingTask}
-                  onClick={() => setAddingTask(v => !v)}>{addingTask ? <X /> : <Plus />}</button>
-              </div>
-              <div className="life-task-tools">
-                <div className="life-filters" role="group" aria-label="Filter tasks">
-                  {(['All', 'Open', 'Done'] as const).map(filter => (
-                    <button key={filter} type="button" aria-pressed={taskFilter === filter}
-                      onClick={() => setTaskFilter(filter)}>{filter}</button>
-                  ))}
-                </div>
-                <span className="life-tally">{doneCount}/{calm.tasks.length} done</span>
-              </div>
-              {addingTask && (
-                <form onSubmit={addTask} className="life-add-form">
-                  <input type="text" autoFocus required value={newTaskTitle}
-                    onKeyDown={e => { if (e.key === 'Escape') setAddingTask(false); }}
-                    onChange={e => setNewTaskTitle(e.target.value)} aria-label="New task" placeholder="What needs doing?" />
-                  <button type="submit" disabled={!newTaskTitle.trim()}>Add</button>
-                </form>
-              )}
-              <div className="life-task-list">
-                <ConfettiBurst trigger={topBurst} count={14} radius={54} />
-                {shownTasks.map(task => (
-                  <button key={task.id} type="button" role="checkbox" aria-checked={task.done}
-                    onClick={() => toggleTask(task.id)}>
-                    <span className="life-check">{task.done && <Check />}</span>
-                    <span className="life-task-name">{task.title}</span>
-                    {task.topThree && <Star fill="currentColor" aria-label="Priority" />}
-                    <span className="life-duration">{task.durationLabel}</span>
-                    <span className="life-category" data-category={task.category}>{task.category}</span>
-                  </button>
-                ))}
-                {!shownTasks.length && (
-                  <p className="life-empty">{taskFilter === 'Done' ? 'No completed tasks yet.' : 'Your list is clear.'}</p>
-                )}
-              </div>
-            </CalmCard>
-          )}
-          {sectionOn('schedule') && (
-            <Schedule blocks={calm.dayBlocks} onCalendar={() => onNavigateTab('calendar')}
-              nowHour={clock.getHours() + clock.getMinutes() / 60} />
-          )}
-        </div>
-      )}
-
-      <div className="life-links">
-        <button type="button" onClick={() => onNavigateTab('health','lifecare')}>
-          <HeartPulse /><span>Health diary<small>Open LifeCare</small></span><ArrowUpRight />
-        </button>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         {sectionOn('upcomingBills') && (
           <button type="button" onClick={() => onNavigateTab('money')}>
             <Wallet /><span>Upcoming bills<small>{unpaid.length ? `${unpaid.length} unpaid · $${unpaid[0].amount} next` : 'All paid'}</small></span><ArrowUpRight />
           </button>
         )}
-        <button type="button" onClick={() => onNavigateTab('plans')}>
-          <MapPin /><span>{upcomingTrip ? upcomingTrip.location : 'Trips'}<small>{upcomingTrip
-            ? `In ${Math.round((Date.parse(upcomingTrip.date) - Date.parse(todayIso)) / 86400000)} days`
-            : 'View plans'}</small></span><ArrowUpRight />
-        </button>
+
+{enabled('tripTile') && (        <button
+          type="button"
+          onClick={() => onNavigateTab('plans')}
+          className="calm-card p-4 text-left bg-gradient-to-br from-rose-50 to-white dark:from-rose-950/25 dark:to-slate-900 hover:border-rose-300/70 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2 text-xs font-semibold text-rose-700 dark:text-rose-300">
+            <span className="w-7 h-7 rounded-xl bg-rose-100 dark:bg-rose-900/50 flex items-center justify-center">
+              <Calendar className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+            </span>
+            Coming up
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span>{trip?trip.location+' · '+trip.date:'No upcoming trips'}</span>
+          </div>
+
+        </button>)}
       </div>
 
       {(sectionOn('healthReminders') ||
@@ -711,9 +835,113 @@ export function CalmTodayView({
           )}
         </div>
       )}
-      {/* ===== 5. Needs Attention & Habits ===== */}
+
+      {/* ===== 4. Today's List + Focus Timer ===== */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <CalmCard id="life-focus" className="flex flex-col justify-between">
+        {sectionOn('tasks') && (
+        <CalmCard>
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">
+                Today&apos;s list
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {doneCount} of {calm.tasks.length} done
+              </p>
+            </div>
+            <span className="font-mono-num text-sm font-bold text-slate-700 dark:text-slate-200">{tasksPct}%</span>
+          </div>
+          <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mb-4">
+            <div className="h-full rounded-full bg-blue-600 progress-shimmer transition-all duration-500 ease-out" style={{ width: `${tasksPct}%` }} />
+          </div>
+
+          <form onSubmit={addTask} className="flex gap-2 mb-4">
+            <input
+              type="text"
+              value={newTaskTitle}
+              onChange={(e) => setNewTaskTitle(e.target.value)}
+              placeholder="Add a task and press Enter..."
+              className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            />
+            <button
+              type="submit"
+              className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-blue-600 text-white text-xs font-semibold hover:opacity-90 cursor-pointer shrink-0"
+            >
+              Add
+            </button>
+          </form>
+
+          <div className="space-y-4">
+            <div className="relative">
+              <ConfettiBurst trigger={topBurst} count={14} radius={54} />
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Top three</div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {topThree.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => toggleTask(t.id)}
+                    className="w-full py-2.5 flex items-center gap-3 text-left group cursor-pointer"
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-all ${
+                        t.done
+                          ? 'bg-emerald-500 border-emerald-500 text-white animate-check-pop'
+                          : 'border-slate-300 dark:border-slate-600 group-hover:border-blue-500 group-hover:scale-110'
+                      }`}
+                    >
+                      {t.done && <Check className="w-3.5 h-3.5" />}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <div className={`text-sm font-medium truncate transition-colors ${t.done ? 'line-through text-slate-400' : 'text-slate-900 dark:text-slate-100'}`}>
+                        {t.title}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {t.category} · {t.durationLabel}
+                      </div>
+                    </div>
+                    <Star className={`w-4 h-4 text-amber-400 fill-amber-400 shrink-0 transition-transform ${t.done ? 'scale-110 rotate-12' : 'group-hover:scale-110'}`} />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Later today</div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {laterToday.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => toggleTask(t.id)}
+                    className="w-full py-2.5 flex items-center gap-3 text-left group cursor-pointer"
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-all ${
+                        t.done
+                          ? 'bg-emerald-500 border-emerald-500 text-white animate-check-pop'
+                          : 'border-slate-300 dark:border-slate-600 group-hover:border-blue-500 group-hover:scale-110'
+                      }`}
+                    >
+                      {t.done && <Check className="w-3.5 h-3.5" />}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <div className={`text-sm font-medium truncate ${t.done ? 'line-through text-slate-400' : 'text-slate-900 dark:text-slate-100'}`}>
+                        {t.title}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {t.category} · {t.durationLabel}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </CalmCard>
+        )}
+
+{enabled('timer') && (        <CalmCard className="flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -820,8 +1048,61 @@ export function CalmTodayView({
               </button>
             </div>
           </div>
-        </CalmCard>
-        <CalmCard id="life-habits">
+        </CalmCard>)}
+      </div>
+
+      {/* ===== 5. Needs Attention & Habits ===== */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+{enabled('attention') && (        <CalmCard>
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
+                <Bell className="w-4 h-4 text-rose-500" />
+                Needs attention
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {attentionItems.length} things from Money, Family &amp; Plans
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-slate-500">
+              {attentionItems.filter((a) => !doneAttention[a.id]).length} left
+            </span>
+          </div>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {attentionItems.map((a) => {
+              const isDone = doneAttention[a.id];
+              return (
+                <div key={a.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: a.color }} />
+                    <div className="min-w-0">
+                      <div className={`text-sm font-medium truncate ${isDone ? 'line-through text-slate-400' : 'text-slate-900 dark:text-slate-100'}`}>
+                        {a.label}
+                      </div>
+                      <div className="text-[11px] text-slate-400">{a.meta}</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDoneAttention((p) => ({ ...p, [a.id]: !p[a.id] }));
+                      toast(isDone ? 'Restored' : `${a.label} marked ${a.action.toLowerCase()}`);
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-semibold shrink-0 transition-colors cursor-pointer ${
+                      isDone
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {isDone ? 'Done ✓' : a.action}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </CalmCard>)}
+
+{enabled('habits') && (        <CalmCard>
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">Habits</h2>
@@ -884,10 +1165,10 @@ export function CalmTodayView({
               );
             })}
           </div>
-        </CalmCard>
+        </CalmCard>)}
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <CalmCard>
+{enabled('mood') && (        <CalmCard>
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
@@ -1002,9 +1283,9 @@ export function CalmTodayView({
               ))}
             </div>
           </div>
-        </CalmCard>
-</div>
-        <CalmCard>
+        </CalmCard>)}
+
+{enabled('week') && (        <CalmCard>
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">
@@ -1040,7 +1321,8 @@ export function CalmTodayView({
               );
             })}
           </div>
-        </CalmCard>
+        </CalmCard>)}
+      </div>
     </div>
   );
 }

@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import { Calculator, CalendarDays, Check, CreditCard, Download, FileDown, Receipt, Trash2, Wallet } from 'lucide-react';
+import { nowInKolkata } from '../../lib/calculations';
+import { ChartPie, ArrowDownLeft, ArrowUpRight as Out, Coins } from 'lucide-react';
+import './Money.css';
+import { Calculator, CalendarDays, Check, CreditCard, Download, FileDown, Receipt, Trash2, Wallet, ArrowUpRight, Sparkles, Plus, PiggyBank, ShieldCheck } from 'lucide-react';
 import type { CalmLifeState, CalmReceipt, CreditCardItem, LoanItem, SubscriptionItem } from '../../lib/calmLifeTypes';
 import { calculateCreditUtilisation, calculateEmi, exportCsvFile, printCleanReport } from '../../lib/calmTools';
 import { AnimatedNumber, CalmCard, CalmSectionHeader, ConfettiBurst, ProgressRing } from './CalmPrimitives';
@@ -137,22 +140,33 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
   const totalSaved = calm.jars.reduce((s, j) => s + j.saved, 0);
   const totalTarget = calm.jars.reduce((s, j) => s + j.target, 0);
   const goalPct = Math.round((totalSaved / Math.max(1, totalTarget)) * 100);
-  const spentToday = calm.receipts.reduce((s, r) => s + r.amount, 0);
+  const [page,show] = useState('Overview');
+  const {date: today} = nowInKolkata();
+  const spentToday = calm.receipts.filter(r=>r.date===today).reduce((sum,r)=>sum+r.amount,0);
+  const tabs = [['Overview',ChartPie],['Expenses',Receipt],['Bills',CalendarDays],['Savings',PiggyBank],['Credit',CreditCard]] as const;
+  const money = (n:number)=>n.toLocaleString('en-US',{style:'currency',currency:'USD'});
+  const unpaid = calm.bills.filter(b=>!b.paid);
+  function logExpense(){
+    show('Expenses');
+    requestAnimationFrame(()=>document.getElementById('expense-value')?.focus());
+  }
   const leftToday = Math.max(0, calm.dailyBudget - spentToday);
   const biggest = [...calm.categorySpend].sort((a, b) => b.amount - a.amount)[0];
+  const budgetPct = Math.min(100, Math.round((totalSpent / Math.max(1, calm.monthlyBudget)) * 100));
+  const monthNet = monthlyIncome - totalSpent;
+  const recurringMonthly = subscriptions.reduce((sum, s) => sum + (s.cycle === 'yearly' ? s.amount / 12 : s.amount), 0);
 
   const handleLogReceipt = (e: React.FormEvent) => {
     e.preventDefault();
     const amt = parseFloat(amountInput);
     if (!Number.isFinite(amt) || amt <= 0) return;
-    const now = new Date();
-    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const {date,hm: time} = nowInKolkata();
     const receipt: CalmReceipt = {
       id: `rc-${Date.now()}`,
       title: titleInput.trim() || catInput,
       amount: amt,
       category: catInput,
-      date: now.toISOString().slice(0, 10),
+      date: date,
       time,
     };
     onUpdateCalm((c) => ({
@@ -191,44 +205,45 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
 
   const maxChart = Math.max(calm.monthlyBudget, ...calm.sixMonthSpend.map((m) => m.spent)) * 1.1;
 
-  // 14-day horizontal bill calendar strip (19..31 + 1)
-  const billDays = [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 1];
-  const dayNames = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  const dates = Array.from({length:14},(_,i)=>{const d=new Date(today+'T12:00:00');d.setDate(d.getDate()+i);return d});
+  const billDays=dates.map(d=>d.getDate());
+  const dayNames=dates.map(d=>d.toLocaleDateString('en',{weekday:'short'}));
 
   return (
-    <div className="space-y-5 pb-10">
-      <CalmSectionHeader
-        title="Every coin, calmly counted."
-        subtitle="The month at a glance, today's spend inside its budget, bills before they surprise you, and a jar for each dream."
-        right={
-          <div className="flex items-center gap-3 flex-wrap">
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" /> CSV / Excel
-            </button>
-            <button
-              type="button"
-              onClick={handleExportPdf}
-              className="px-3 py-1.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <FileDown className="w-3.5 h-3.5" /> PDF
-            </button>
-            <ProgressRing value={goalPct} max={100} size={46} stroke={5} color="#10b981">
-              <span className="font-mono-num text-[10px] font-bold">{goalPct}%</span>
-            </ProgressRing>
-            <div className="text-left">
-              <div className="text-xs font-semibold text-slate-900 dark:text-white">of all goals saved</div>
-              <div className="text-[11px] text-slate-400 tabular-nums">
-                ${totalSaved.toLocaleString()} / ${totalTarget.toLocaleString()}
-              </div>
-            </div>
-          </div>
-        }
-      />
-
+    <div className="money-command-center space-y-5 pb-10">
+      <section className="cash-banner">
+        <div className="cash-copy">
+          <h1><Wallet size={18}/> Money</h1>
+          <p>Monthly income minus spending</p>
+          <strong>{money(monthNet)}</strong>
+          <div className="cash-flow"><span><ArrowDownLeft/> {money(monthlyIncome)} in</span><span><Out/> {money(totalSpent)} out</span></div>
+          <button onClick={logExpense}><Plus size={17}/>Log expense</button>
+          <button onClick={()=>show('Savings')}><PiggyBank size={17}/>View goals</button>
+        </div>
+        <div className="cash-art" aria-hidden="true">
+          <div className="cash-card"><span/><i/><i/><b>••••　••••</b></div>
+          <div className="cash-pocket"><Wallet/></div>
+          <em>$</em><em>$</em><Sparkles/>
+        </div>
+      </section>
+      <nav aria-label="Money sections" className="cash-tabs">
+        {tabs.map(([name,Icon])=><button key={name} aria-pressed={page===name} onClick={()=>show(name)}><Icon/>{name}</button>)}
+      </nav>
+      <div key={page} className="cash-panel space-y-5">
+      {page==='Overview' && <>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {([
+            ['Budget remaining',calm.monthlyBudget-totalSpent,calm.monthlyBudget ? Math.round(totalSpent/calm.monthlyBudget*100)+'% used':'No budget set',Wallet,'blue','Expenses'],
+            ['Today remaining',calm.dailyBudget-spentToday,money(spentToday)+' spent',Receipt,'violet','Expenses'],
+            ['Saved in goals',totalSaved,goalPct+'% of targets',PiggyBank,'emerald','Savings'],
+            ['Unpaid bills',unpaid.reduce((s,b)=>s+b.amount,0),unpaid.length+' pending',CalendarDays,'amber','Bills']
+          ] as const).map(([label,value,note,Icon,tone,target])=>
+            <button className={'money-stat money-stat-'+tone+' text-left'} key={label} onClick={()=>show(target)}>
+              <ArrowUpRight className="float-right opacity-60" size={16}/><span className="money-stat-icon"><Icon size={18}/></span>
+              <div className="mt-2 text-xs">{label}</div><strong className="text-lg">{money(value)}</strong>
+              <div className="text-xs opacity-75">{note}</div>
+            </button>)}
+        </div>
       {/* Monthly Income vs Budget strip */}
       <CalmCard className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-4 flex-wrap">
@@ -256,7 +271,7 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
       <CalmCard>
         <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2 mb-1">
           <Wallet className="w-5 h-5 text-blue-600" />
-          Where December went
+          Spending by category
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400 mb-5 tabular-nums">
           ${totalSpent.toLocaleString()} of ${calm.monthlyBudget.toLocaleString()} budget
@@ -335,7 +350,22 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
           </div>
         </div>
       </CalmCard>
-
+        <div className="flex flex-wrap gap-2">            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" /> CSV / Excel
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              className="px-3 py-1.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5" /> PDF
+            </button></div>
+      </>}
+      {page==='Expenses' && <>
       {/* 2. Today's spend */}
       <CalmCard>
         <div className="flex items-center justify-between mb-3">
@@ -363,7 +393,7 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
         </div>
 
         <form onSubmit={handleLogReceipt} className="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-3">
-          <input
+          <input id="expense-value" aria-label="Expense amount"
             type="number"
             step="0.01"
             value={amountInput}
@@ -395,13 +425,15 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
           </button>
         </form>
 
+        <h3 className="font-semibold">Expense history</h3>
+        {!calm.receipts.length && <p>No expenses logged yet.</p>}
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {calm.receipts.map((r) => (
             <div key={r.id} className="py-2.5 flex items-center justify-between text-xs">
               <div>
                 <div className="font-semibold text-slate-800 dark:text-slate-100">{r.title}</div>
                 <div className="text-[11px] text-slate-400">
-                  {r.time} · {r.category}
+                  {r.date} · {r.time} · {r.category}
                 </div>
               </div>
               <span className="font-mono-num font-bold text-slate-900 dark:text-white">
@@ -411,7 +443,9 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
           ))}
         </div>
       </CalmCard>
-
+      </>}
+      {page==='Bills' && <>
+      <p className="flex gap-2 items-center"><Coins/>Subscriptions · {money(recurringMonthly)} per month on average</p>
       {/* 3. Bills & Subscriptions with 14-day dot calendar strip */}
       <CalmCard>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -425,7 +459,7 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
             </p>
           </div>
           <span className="px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 text-[11px] font-semibold">
-            1 due in 2 days
+            {unpaid.filter(b=>billDays.includes(b.dueDay)).length} due in 14 days
           </span>
         </div>
 
@@ -504,7 +538,10 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
           ))}
         </div>
       </CalmCard>
-
+      </>}
+      {page==='Savings' && <>
+      <h2 className="text-xl font-semibold">Savings goals · {money(totalSaved)} of {money(totalTarget)}</h2>
+      {!calm.jars.length && <p>No savings goals yet.</p>}
       {/* 4. Savings Jars */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {calm.jars.map((jar) => {
@@ -588,7 +625,8 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
           );
         })}
       </div>
-
+      </>}
+      {page==='Overview' && <>
       {/* 5. Six months of spending area chart */}
       <CalmCard>
         <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white mb-1">
@@ -643,7 +681,8 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
           })}
         </svg>
       </CalmCard>
-
+      </>}
+      {page==='Credit' && <>
       {/* 6. Credit Card Management (no PINs/CVV stored!) */}
       <CalmCard className="space-y-4">
         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -720,7 +759,7 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
       </CalmCard>
 
       {/* 7. EMI & Loan Interest Calculator + Repayment & Subscriptions */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid gap-5">
         <CalmCard className="space-y-4">
           <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
             <Calculator className="w-5 h-5 text-indigo-500" /> EMI &amp; Loan Calculator
@@ -776,7 +815,9 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
             })}
           </div>
         </CalmCard>
-
+      </div>
+      </>}
+      {page==='Bills' && (
         <CalmCard className="space-y-4">
           <div>
             <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">
@@ -814,6 +855,7 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
             ))}
           </div>
         </CalmCard>
+      )}
       </div>
     </div>
   );

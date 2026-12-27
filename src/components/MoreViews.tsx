@@ -207,17 +207,19 @@ export function BibleView({
 
 export function HealthChartsView({
   store,
+  initialDate,
   onBack,
   onSaveSediment,
   onDelete,
 }: {
   store: LifeCareStore;
+  initialDate?: string;
   onBack: () => void;
   onSaveSediment: (s: SedimentRow) => void;
   onDelete: (table: TableName, id: string, label: string) => void;
 }) {
   const now = nowInKolkata();
-  const [date, setDate] = useState(now.date);
+  const [date, setDate] = useState(initialDate || now.date);
   const [hm, setHm] = useState(now.hm);
   const [amount, setAmount] = useState('Small');
   const [color, setColor] = useState('White flakes');

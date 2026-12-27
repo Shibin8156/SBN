@@ -1,7 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import './HealthPolish.css';
+import { HeartArt, Lagoon } from './WellnessArt';
+import { ExerciseMap } from './ExerciseMap';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
-  Activity,
+  Activity, Apple, Beef, Carrot, ClipboardCheck,
+  FolderHeart, HeartHandshake, Pause, Play, Salad, ShieldPlus, Sun, Wheat,
+  Timer,
   Check,
   Droplets,
   Dumbbell,
@@ -22,7 +27,8 @@ import type { LifeCareStore } from '../../lib/types';
 import type { EntryKind } from '../EntryForms';
 import { getDayStats } from '../../lib/calculations';
 import { printCleanReport } from '../../lib/calmTools';
-import { AnimatedNumber, CalmCard, CalmSectionHeader, ConfettiBurst, ProgressRing, formatHourLabel } from './CalmPrimitives';
+import { CalmCard, ConfettiBurst, ProgressRing, formatHourLabel } from './CalmPrimitives';
+const foodIcons = { vegetables: Carrot, proteins: Beef, grains: Wheat, fruit: Apple };
 
 interface Props {
   calm: CalmLifeState;
@@ -51,7 +57,6 @@ export function CalmHealthView({
   lifeCareContent,
   toast,
 }: Props) {
-  const [hoverMuscle, setHoverMuscle] = useState<string | null>(null);
   const [activeMealDay, setActiveMealDay] = useState('SAT');
   const [waterRipple, setWaterRipple] = useState(0);
   // New extended Health & Body Diary states
@@ -165,7 +170,7 @@ export function CalmHealthView({
       `Prepared for ${emergency.fullName || calm.profileName} on ${new Date().toLocaleDateString()}`,
       [
         {
-          heading: 'Emergency Medical Profile',
+          heading: '<ShieldPlus className="text-rose-500" /> Emergency Medical Profile',
           lines: [
             `Blood Group: ${emergency.bloodGroup || '—'}`,
             `Allergies: ${emergency.allergies || '—'}`,
@@ -292,94 +297,97 @@ export function CalmHealthView({
   const daysShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const maxStep = Math.max(8000, ...calm.weekSteps);
 
+  const [paused, setPaused] = useState(false);
+  const pendingJump = React.useRef<string | null>(null);
+  const reduceMotion = useReducedMotion();
+
+  const scrollToCard = (id: string) => {
+    const card = document.getElementById(id);
+    if (!card) return;
+    const heading = card.querySelector('h2');
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+    card.scrollIntoView({ block: 'start', behavior: reduceMotion || paused ? 'instant' : 'smooth' });
+    pendingJump.current = null;
+  };
+
+  const goToMetric = (id: string) => {
+    if (mode === 'wellness' && document.getElementById(id)) scrollToCard(id);
+    else {
+      pendingJump.current = id;
+      onModeChange('wellness');
+    }
+  };
+
+  const metrics = [
+    { id: 'water', label: 'Water', icon: Droplets, color: '#80e9ff', value: calm.waterGlasses, goal: calm.waterGoalGlasses, text: `${calm.waterGlasses}/${calm.waterGoalGlasses}` },
+    { id: 'gym', label: 'Gym', icon: Dumbbell, color: '#ff9fc7', value: doneSets, goal: totalSets, text: `${doneSets}/${totalSets}` },
+    { id: 'steps', label: 'Steps', icon: Footprints, color: '#7cffbc', value: calm.stepsToday, goal: calm.stepsGoal, text: calm.stepsToday < 1000 ? String(calm.stepsToday) : `${(calm.stepsToday/1000).toFixed(1)}k` },
+    { id: 'sleep', label: 'Sleep', icon: Moon, color: '#d5baff', value: sleepHours, goal: 8, text: `${sleepHours}h` },
+    { id: 'plate', label: 'Plate', icon: Utensils, color: '#ffdc76', value: totalPlate, goal: plateGoal, text: `${totalPlate}/${plateGoal}` },
+  ];
+
   return (
-    <div className="space-y-5 pb-10">
-      {/* ===== Shared Header + 5 Top Rings (100% preserved from new site!) ===== */}
-      <CalmSectionHeader
-        title="Look after you, today"
-        subtitle="Water, a workout, a walk, a good night and a full plate — paired with your personal LifeCare condition tracking."
-        right={
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-2">
-              <ProgressRing value={calm.waterGlasses} max={calm.waterGoalGlasses} size={44} stroke={4} color="#3b82f6">
-                <span className="font-mono-num text-[10px] font-bold">{calm.waterGlasses}/{calm.waterGoalGlasses}</span>
-              </ProgressRing>
-              <ProgressRing value={doneSets} max={totalSets} size={44} stroke={4} color="#ec4899">
-                <span className="font-mono-num text-[10px] font-bold">{doneSets}/{totalSets}</span>
-              </ProgressRing>
-              <ProgressRing value={calm.stepsToday} max={calm.stepsGoal} size={44} stroke={4} color="#10b981">
-                <span className="font-mono-num text-[10px] font-bold">{(calm.stepsToday / 1000).toFixed(1)}k</span>
-              </ProgressRing>
-              <ProgressRing value={sleepHours} max={8} size={44} stroke={4} color="#6366f1">
-                <span className="font-mono-num text-[10px] font-bold">{sleepH}h</span>
-              </ProgressRing>
-              <ProgressRing value={totalPlate} max={plateGoal} size={44} stroke={4} color="#f59e0b">
-                <span className="font-mono-num text-[10px] font-bold">{totalPlate}/{plateGoal}</span>
-              </ProgressRing>
-            </div>
-            <div className="text-right">
-              <div className="font-mono-num text-lg font-bold text-slate-900 dark:text-white leading-none">
-                {overallRingsPct}%
-              </div>
-              <div className="text-[10px] text-slate-400">of today&apos;s rings</div>
-            </div>
+    <div className="well-view space-y-5 pb-10" data-paused={paused}>
+      {mode === 'wellness' && <section className="well-banner" aria-label="Daily wellness overview">
+        <div className="well-copy">
+          <div className="well-kicker">
+            <HeartPulse size={16} /> Daily wellness
+            <button type="button" className="well-pause" title={paused ? 'Play animations' : 'Pause animations'}
+              aria-label={paused ? 'Play animations' : 'Pause animations'} onClick={() => setPaused(value => !value)}>
+              {paused ? <Play size={14} /> : <Pause size={14} />}
+            </button>
           </div>
-        }
-      />
-
-      {/* ===== Clean Base + Extension Mode Switcher ===== */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex p-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
-          <button
-            type="button"
-            onClick={() => onModeChange('wellness')}
-            className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-              mode === 'wellness'
-                ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-            }`}
-          >
-            <Activity className="w-3.5 h-3.5" />
-            Daily Wellness
-          </button>
-          <button
-            type="button"
-            onClick={() => onModeChange('lifecare')}
-            className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-              mode === 'lifecare'
-                ? 'bg-teal-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
-            }`}
-          >
-            <HeartPulse className="w-3.5 h-3.5" />
-            My Condition (LifeCare)
-          </button>
+          <h1>Look after you,<br/> <em>today</em></h1>
+          <p><b>{overallRingsPct}%</b> of today’s rings complete</p>
         </div>
-
-        {/* Fast 1-tap health log trigger always accessible */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => onOpenEntry('urine')}
-            className="px-3.5 py-2 rounded-full bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Log Cath / Urine
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenEntry('checkin')}
-            className="px-3.5 py-2 rounded-full bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <ShieldAlert className="w-3.5 h-3.5" />
-            Check-in
-          </button>
+        <HeartArt />
+        <div className="well-rings">
+          {metrics.map(({id, icon: Icon, label, color, value, goal, text}) => (
+            <button key={id} type="button" onClick={() => goToMetric('well-' + id)}
+              title={`${label} · ${value} of ${goal}`} aria-label={`Go to ${label}, ${value} of ${goal}`}>
+              <ProgressRing value={value} max={goal} size={54} stroke={4} color={color} trackColor="rgba(240,255,255,.18)">
+                <span>{text}</span>
+              </ProgressRing>
+              <span><Icon size={14} color={color} />{label}</span>
+            </button>
+          ))}
         </div>
+      </section>}
+
+      <div className="well-tools">
+        <div className="well-modes" role="group" aria-label="Health section">
+          {(['wellness','lifecare'] as const).map(key => {
+            const Icon = key === 'wellness' ? Activity : HeartPulse;
+            return (
+              <button key={key} type="button" aria-pressed={key === mode} onClick={() => {
+                pendingJump.current = null;
+                onModeChange(key);
+              }}>
+                {mode === key && <motion.span layoutId={reduceMotion || paused ? undefined : 'health-mode'}
+                  className="well-tab-highlight" transition={{ type:'spring', damping:33, stiffness:430 }} />}
+                <Icon size={17} />
+                <span>{key === 'wellness' ? 'Daily Wellness' : 'My Condition (LifeCare)'}</span>
+              </button>
+            );
+          })}
+        </div>
+        {mode === 'wellness' ? <div className="well-fast">
+          <button type="button" onClick={() => onOpenEntry('urine')}>
+            <Plus size={17}/> Log Cath / Urine
+          </button>
+          <button type="button" onClick={() => onOpenEntry('checkin')}>
+            <ClipboardCheck size={16} /> Check-in
+          </button>
+        </div> : (
+          <button type="button" className="diary-pause" aria-label={paused ? 'Play animations' : 'Pause animations'}
+            title={paused ? 'Play animations' : 'Pause animations'} onClick={() => setPaused(v => !v)}>
+            {paused ? <Play size={15} /> : <Pause size={15} />}
+          </button>
+        )}
       </div>
-
-      {/* ================================================================== */}
-      {/* TAB 1: DAILY WELLNESS (100% OF THE NEW SITE HEALTH SECTION!)       */}
-      {/* ================================================================== */}
       <AnimatePresence mode="wait">
       {mode === 'wellness' ? (
         <motion.div
@@ -388,10 +396,11 @@ export function CalmHealthView({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-          className="space-y-5"
+          className="well-cards space-y-5"
+          onAnimationComplete={() => { if (pendingJump.current) scrollToCard(pendingJump.current); }}
         >
           {/* 1. WATER BOTTLE CARD */}
-          <CalmCard>
+          <CalmCard id="well-water">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
@@ -399,26 +408,32 @@ export function CalmHealthView({
                   Water
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                  {calm.waterGlasses} of {calm.waterGoalGlasses} glasses · synced with LifeCare ({lcStats.drinks.totalMl} ml today)
+                  <span className="well-water-info">
+                    <span>{calm.waterGlasses} of {calm.waterGoalGlasses} glasses</span>
+                    <span><HeartPulse size={13} /> LifeCare · {lcStats.drinks.totalMl} ml{selectedDate && selectedDate !== todayIso ? ' on ' + selectedDate : ' today'}</span>
+                  </span>
                 </p>
               </div>
               <button
                 type="button"
-                onClick={onUndoWaterGlass}
+                title="Reduce the wellness count by one. LifeCare entries stay in the diary."
+                disabled={calm.waterGlasses === 0} onClick={onUndoWaterGlass}
                 className="px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"
               >
-                <Undo2 className="w-3.5 h-3.5" /> Undo
+                <Undo2 className="w-3.5 h-3.5" /> Undo glass
               </button>
             </div>
 
-            <div className="flex flex-col items-center py-2">
+            <div className="well-hydration">
+              <div className="well-aquarium">
+                <Lagoon />
               <button
                 type="button"
                 onClick={() => {
                   onAddWaterGlass();
                   setWaterRipple((r) => r + 1);
                 }}
-                className="group relative flex flex-col items-center cursor-pointer focus:outline-none active:scale-95 transition-transform"
+                className="well-bottle group relative flex flex-col items-center cursor-pointer" aria-label="Log a glass of water, 250 ml"
                 title="Tap the bottle to log 250 ml"
               >
                 {waterRipple > 0 && (
@@ -430,18 +445,29 @@ export function CalmHealthView({
                 )}
                 <ConfettiBurst trigger={calm.waterGlasses >= calm.waterGoalGlasses ? waterRipple : 0} count={14} radius={58} />
                 <span className="mb-2 px-3 py-1 rounded-full bg-blue-600 text-white text-[11px] font-semibold shadow-sm group-hover:scale-105 transition-transform">
-                  Time for a glass (+250 ml)
+                  <Plus size={15} /> Add 250 ml
                 </span>
                 <svg viewBox="0 0 140 210" className="w-32 h-48 drop-shadow-sm relative z-10">
                   <defs>
+                    <linearGradient id="well-glass">
+                      <stop stopColor="#acd9f4"/><stop offset=".16" stopColor="#fff"/>
+                      <stop offset=".58" stopColor="#ebfcff"/><stop offset=".9" stopColor="#b5e9ff"/><stop offset="1" stopColor="#a3c9f2"/>
+                    </linearGradient>
+                    <linearGradient id="well-cap">
+                      <stop stopColor="#1141b2"/><stop offset=".32" stopColor="#489eff"/><stop offset=".7" stopColor="#2868ef"/><stop offset="1" stopColor="#143ba4"/>
+                    </linearGradient>
+                    <linearGradient id="well-fill" x2=".1" y2="1">
+                      <stop stopColor="#18cfff"/><stop offset=".52" stopColor="#0877ed"/><stop offset="1" stopColor="#144cd0"/>
+                    </linearGradient>
                     <clipPath id="bottleClip">
                       <rect x="28" y="42" width="84" height="152" rx="22" />
                     </clipPath>
                   </defs>
                   {/* Bottle cap */}
-                  <rect x="52" y="10" width="36" height="18" rx="6" fill="#2563eb" />
+                  <rect x="52" y="10" width="36" height="18" rx="6" fill="url(#well-cap)" />
+                  <path d="M57 15H83" stroke="#bee5ff" strokeWidth="2" opacity=".65" strokeLinecap="round"/>
                   {/* Neck */}
-                  <rect x="56" y="28" width="28" height="18" fill="#e2e8f0" />
+                  <rect x="56" y="28" width="28" height="18" fill="url(#well-glass)" />
                   {/* Body outline */}
                   <rect
                     x="28"
@@ -449,8 +475,8 @@ export function CalmHealthView({
                     width="84"
                     height="152"
                     rx="22"
-                    fill="#f1f5f9"
-                    stroke="#cbd5e1"
+                    fill="url(#well-glass)"
+                    stroke="#ffffff"
                     strokeWidth="3"
                   />
                   {/* Dynamic sloshing water waves & rising bubbles */}
@@ -463,13 +489,13 @@ export function CalmHealthView({
                     >
                       <path
                         d="M0 6 Q 28 -4 56 6 T 112 6 T 168 6 T 224 6 T 280 6 V 170 H 0 Z"
-                        fill="#7dd3fc"
+                        fill="#2ddfff"
                         className="animate-water-wave"
                       />
                       <path
                         d="M0 10 Q 32 2 64 10 T 128 10 T 192 10 T 256 10 V 170 H 0 Z"
-                        fill="#38bdf8"
-                        opacity="0.58"
+                        fill="url(#well-fill)"
+                        opacity=".96"
                         className="animate-water-wave-slow"
                       />
                       {waterFillPct > 8 && (
@@ -483,11 +509,16 @@ export function CalmHealthView({
                   </g>
                   {/* Glossy specular bottle highlight */}
                   <rect x="36" y="54" width="6" height="92" rx="3" fill="#ffffff" opacity="0.55" />
+                  <path d="M100 60V173" stroke="#fff" strokeWidth="2" opacity=".38" strokeLinecap="round" />
+                  {[64,76,88,100,139,151,163,175].map(y => (
+                    <path key={y} d={`M109 ${y}h-9`} stroke="#1055a6" strokeWidth="1.4" opacity=".55" />
+                  ))}
+                  <rect x="31" y="103" width="78" height="30" rx="15" fill="#f4fdff" opacity=".94"/>
                   <text
                     x="70"
                     y="122"
                     textAnchor="middle"
-                    fontSize="20"
+                    fontSize="15"
                     fontWeight="700"
                     fill="#0f172a"
                     className="font-mono-num"
@@ -497,15 +528,16 @@ export function CalmHealthView({
                 </svg>
               </button>
 
-              {/* 8 clickable water drops */}
-              <div className="mt-3 flex items-center gap-2">
+              </div>
+              {/* Glass progress */}
+              <div className="well-drops">
                 {Array.from({ length: calm.waterGoalGlasses }).map((_, i) => (
                   <button
                     key={i}
                     type="button"
                     onClick={onAddWaterGlass}
                     className="cursor-pointer transition-transform hover:scale-110"
-                    title={`Glass ${i + 1}`}
+                    title="Add one glass" aria-label={`Log one more glass, ${calm.waterGlasses} of ${calm.waterGoalGlasses} logged`} data-full={i < calm.waterGlasses}
                   >
                     <Droplets
                       className={`w-5 h-5 ${
@@ -518,13 +550,13 @@ export function CalmHealthView({
                 ))}
               </div>
               <p className="mt-2 text-[11px] text-slate-400">
-                Last glass {calm.lastWaterTime} · tap the bottle for another (also logs to LifeCare)
+                Last glass {calm.lastWaterTime} · Undo changes only the wellness count.
               </p>
             </div>
           </CalmCard>
 
           {/* 2. GYM + INTERACTIVE SVG HUMAN BODY MAP */}
-          <CalmCard>
+          <CalmCard id="well-gym">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
@@ -536,7 +568,7 @@ export function CalmHealthView({
                 </p>
               </div>
               <span className="px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 text-[11px] font-semibold">
-                60 s rest after each set
+                <Timer size={14} /> 60 s rest after each set
               </span>
             </div>
 
@@ -568,14 +600,14 @@ export function CalmHealthView({
                           <button
                             key={si}
                             type="button"
-                            onClick={() => toggleSet(ex.id, si)}
+                            aria-pressed={done} aria-label={`${ex.name}, set ${si+1}`} onClick={() => toggleSet(ex.id, si)}
                             className={`w-7 h-7 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
                               done
                                 ? 'bg-pink-500 text-white shadow-sm'
                                 : 'border border-slate-300 dark:border-slate-600 text-slate-500 hover:border-pink-400'
                             }`}
                           >
-                            {done ? '✓' : si + 1}
+                            {done ? <Check size={15} /> : si + 1}
                           </button>
                         ))}
                       </div>
@@ -585,119 +617,12 @@ export function CalmHealthView({
               </div>
 
               {/* Interactive SVG Muscle Body Map */}
-              <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/50 p-4 flex flex-col items-center">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  This week · Body map
-                </div>
-                <svg viewBox="0 0 140 210" className="w-28 h-44">
-                  {/* Head */}
-                  <circle cx="70" cy="22" r="14" fill="#cbd5e1" />
-                  {/* Shoulders */}
-                  <rect
-                    x="36"
-                    y="40"
-                    width="68"
-                    height="16"
-                    rx="8"
-                    fill={muscleCounts.shoulders > 0 ? '#f59e0b' : '#cbd5e1'}
-                    className="cursor-pointer transition-all duration-200 hover:brightness-110"
-                    style={hoverMuscle?.startsWith('Shoulders') ? { filter: 'drop-shadow(0 0 6px rgba(245,158,11,0.7))' } : undefined}
-                    onMouseEnter={() => setHoverMuscle(`Shoulders: ${muscleCounts.shoulders} sets`)}
-                    onMouseLeave={() => setHoverMuscle(null)}
-                  />
-                  {/* Chest */}
-                  <rect
-                    x="46"
-                    y="58"
-                    width="48"
-                    height="26"
-                    rx="6"
-                    fill={muscleCounts.chest > 0 ? '#ec4899' : '#94a3b8'}
-                    className="cursor-pointer transition-all duration-200 hover:brightness-110"
-                    style={hoverMuscle?.startsWith('Chest') ? { filter: 'drop-shadow(0 0 6px rgba(236,72,153,0.7))' } : undefined}
-                    onMouseEnter={() => setHoverMuscle(`Chest: ${muscleCounts.chest} sets`)}
-                    onMouseLeave={() => setHoverMuscle(null)}
-                  />
-                  {/* Core */}
-                  <rect
-                    x="48"
-                    y="87"
-                    width="44"
-                    height="32"
-                    rx="6"
-                    fill={muscleCounts.core > 0 ? '#10b981' : '#94a3b8'}
-                    className="cursor-pointer transition-all duration-200 hover:brightness-110"
-                    style={hoverMuscle?.startsWith('Core') ? { filter: 'drop-shadow(0 0 6px rgba(16,185,129,0.7))' } : undefined}
-                    onMouseEnter={() => setHoverMuscle(`Core: ${muscleCounts.core} sets`)}
-                    onMouseLeave={() => setHoverMuscle(null)}
-                  />
-                  {/* Arms */}
-                  <rect
-                    x="22"
-                    y="54"
-                    width="14"
-                    height="56"
-                    rx="7"
-                    fill={muscleCounts.arms > 0 ? '#3b82f6' : '#cbd5e1'}
-                    className="cursor-pointer transition-all duration-200 hover:brightness-110"
-                    style={hoverMuscle?.startsWith('Arms') ? { filter: 'drop-shadow(0 0 6px rgba(59,130,246,0.7))' } : undefined}
-                    onMouseEnter={() => setHoverMuscle(`Arms: ${muscleCounts.arms} sets`)}
-                    onMouseLeave={() => setHoverMuscle(null)}
-                  />
-                  <rect
-                    x="104"
-                    y="54"
-                    width="14"
-                    height="56"
-                    rx="7"
-                    fill={muscleCounts.arms > 0 ? '#3b82f6' : '#cbd5e1'}
-                    className="cursor-pointer transition-all duration-200 hover:brightness-110"
-                    style={hoverMuscle?.startsWith('Arms') ? { filter: 'drop-shadow(0 0 6px rgba(59,130,246,0.7))' } : undefined}
-                    onMouseEnter={() => setHoverMuscle(`Arms: ${muscleCounts.arms} sets`)}
-                    onMouseLeave={() => setHoverMuscle(null)}
-                  />
-                  {/* Legs */}
-                  <rect
-                    x="46"
-                    y="123"
-                    width="20"
-                    height="72"
-                    rx="9"
-                    fill={muscleCounts.legs > 0 ? '#8b5cf6' : '#cbd5e1'}
-                    className="cursor-pointer transition-all duration-200 hover:brightness-110"
-                    style={hoverMuscle?.startsWith('Legs') ? { filter: 'drop-shadow(0 0 6px rgba(139,92,246,0.7))' } : undefined}
-                    onMouseEnter={() => setHoverMuscle(`Legs: ${muscleCounts.legs} sets`)}
-                    onMouseLeave={() => setHoverMuscle(null)}
-                  />
-                  <rect
-                    x="74"
-                    y="123"
-                    width="20"
-                    height="72"
-                    rx="9"
-                    fill={muscleCounts.legs > 0 ? '#8b5cf6' : '#cbd5e1'}
-                    className="cursor-pointer transition-all duration-200 hover:brightness-110"
-                    style={hoverMuscle?.startsWith('Legs') ? { filter: 'drop-shadow(0 0 6px rgba(139,92,246,0.7))' } : undefined}
-                    onMouseEnter={() => setHoverMuscle(`Legs: ${muscleCounts.legs} sets`)}
-                    onMouseLeave={() => setHoverMuscle(null)}
-                  />
-                </svg>
-                <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[10px] font-semibold">
-                  <span className="text-amber-600">Shoulders</span>
-                  <span className="text-pink-600">Chest</span>
-                  <span className="text-blue-600">Arms</span>
-                  <span className="text-emerald-600">Core</span>
-                  <span className="text-violet-600">Legs</span>
-                </div>
-                <p className="mt-1.5 text-[10px] text-slate-400 h-3">
-                  {hoverMuscle || 'Hover a muscle to inspect sets'}
-                </p>
-              </div>
+              <ExerciseMap counts={muscleCounts} />
             </div>
           </CalmCard>
 
           {/* 3. STEPS + LIGHTHOUSE TRAIL */}
-          <CalmCard>
+          <CalmCard id="well-steps">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
                 <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
@@ -721,58 +646,61 @@ export function CalmHealthView({
                 }}
                 className="px-3.5 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold cursor-pointer"
               >
-                + Log a walk (+1k)
+                <Plus size={15} /> Log 1,000 steps
               </button>
             </div>
 
             {/* Winding trail to lighthouse SVG */}
-            <div className="rounded-2xl overflow-hidden bg-gradient-to-b from-sky-100 via-emerald-50 to-emerald-100 dark:from-slate-800 dark:to-emerald-950/30 mb-4">
-              <svg viewBox="0 0 800 150" className="w-full h-36">
-                {/* Gentle coastal ocean ribbon */}
-                <path
-                  d="M-20 128 Q 100 118 220 128 T 460 128 T 700 128 T 860 128 V 150 H -20 Z"
-                  fill="#38bdf8"
-                  opacity="0.24"
-                  className="animate-ocean"
-                />
-                <path d="M0 115 Q 200 65 400 95 T 800 72 L 800 150 L 0 150 Z" fill="#a7f3d0" opacity="0.65" />
-                <path d="M55 122 Q 250 75 440 100 T 725 68" fill="none" stroke="#10b981" strokeWidth="5" strokeLinecap="round" strokeDasharray="8 10" opacity="0.45" className="animate-path-flow" />
-                <path
-                  d="M55 122 Q 250 75 440 100 T 725 68"
-                  fill="none"
-                  stroke="#059669"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                  strokeDasharray="720"
-                  strokeDashoffset={720 - (stepsPct / 100) * 720}
-                  className="transition-all duration-700"
-                />
-                {/* Start cottage */}
-                <g transform="translate(50, 102)">
-                  <rect x="-10" y="0" width="20" height="16" rx="2" fill="#f59e0b" />
-                  <polygon points="-13,0 0,-11 13,0" fill="#dc2626" />
+            <div className="well-trail mb-4">
+              <svg viewBox="0 0 800 160" aria-hidden="true">
+                <defs>
+                  <linearGradient id="well-coast" x2="0" y2="1">
+                    <stop stopColor="#76d6ff" /><stop offset=".55" stopColor="#ffefbf" />
+                    <stop offset=".56" stopColor="#62dfde" /><stop offset="1" stopColor="#129ec8" />
+                  </linearGradient>
+                  <linearGradient id="well-fields" x2=".08" y2="1">
+                    <stop stopColor="#c3e85d"/><stop offset="1" stopColor="#179b73"/>
+                  </linearGradient>
+                  <path id="well-pine" d="M0 -52L-8 -30L-4 -31 -12 -18 -7 -20 -14 -4H-2V0H2V-4H14L7 -20 12 -18 4 -31 8 -30Z"/>
+                </defs>
+                <path d="M0 0H800V160H0Z" fill="url(#well-coast)"/>
+                <circle cx="535" cy="47" r="37" fill="#fff3ae" opacity=".5"/><circle cx="535" cy="47" r="25" fill="#fffbd1"/>
+                <path className="well-wind" d="M60 30Q70 20 85 21Q106 -1 122 20Q153 15 166 30ZM307 48Q323 34 345 37Q369 12 394 34Q424 32 438 48Z" fill="#f9ffff" opacity=".85"/>
+                <path d="M465 34q8 -2 12 4q5 -7 12 -6 M440 25q6 -2 10 3q4 -6 10 -5" stroke="#204c77" strokeWidth="2" fill="none"/>
+                <path d="M0 94L200 43 319 86 352 72 387 89 425 79 496 93Z" fill="#45abb8"/>
+                <path d="M0 56 Q180 62 232 99L345 115H0Z" fill="#1a938c"/>
+                <path fill="url(#well-fields)" d="M0 99Q92 111 169 86T402 109L516 125Q594 120 643 91T800 66V160H0Z"/>
+                <path d="M0 126Q95 148 200 130T390 160H0ZM800 91Q700 153 571 160H800Z" fill="#11836d"/>
+                {[18,86,108,199,241,260,653,765,789].map((x,i) =>
+                  <use key={x} href="#well-pine" transform={`translate(${x} ${x<120?105:x<300?89:x===653?94:68}) scale(${.52+i%3*.22})`} fill={i%2?'#117962':'#075961'}/>
+                )}
+                <g fill="none" strokeLinecap="round">
+                  <path d="M52 124L271 102L497 134L725 75" stroke="#fff3b1" strokeWidth="14" strokeLinejoin="round"/>
+                  <path d="M52 124L271 102L497 134L725 75" stroke="#be8736" opacity=".72" strokeWidth="3" strokeDasharray="4 9"/>
+                  <path d="M52 124L271 102L497 134L725 75" pathLength="100" stroke="#007767" strokeWidth="6" strokeLinejoin="round"
+                    strokeDasharray="100" strokeDashoffset={100-stepsPct} className="transition-all duration-700"/>
                 </g>
-                {/* Bobbing walker */}
-                <g transform={`translate(${60 + (stepsPct / 100) * 655}, ${106 - Math.sin((stepsPct / 100) * Math.PI) * 18})`}>
-                  <g className="animate-walker">
-                    <circle cx="0" cy="0" r="10" fill="#059669" />
-                    <circle cx="0" cy="-14" r="5" fill="#0f172a" />
-                    <circle cx="-2" cy="-15" r="1.1" fill="#ffffff" />
-                  </g>
+                <g transform="translate(50 103)">
+                  <rect x="-19" y="-7" width="38" height="25" rx="2" fill="#fff0aa"/>
+                  <path d="M-25 -7L-4 -27 27 -7Z" fill="#e55636"/>
+                  <path d="M-13 -2H-4V8H-13ZM4 -2H14V18H4Z" fill="#894131"/>
                 </g>
-                {/* Lighthouse goal with sweeping beam */}
-                <g transform="translate(725, 32)">
-                  <g transform="translate(0, 14)">
-                    <polygon points="0,0 -130,-22 -130,18" fill="rgba(253,224,71,0.5)" className="animate-beam" />
+                <g transform="translate(725 10)">
+                  <path d="M0 17L-134 -5V39Z" fill="#fffb9b" opacity=".67" className="animate-beam"/>
+                  <path d="M-14 63L-8 17H8L14 63Z" fill="#fff9ea" stroke="#bb393c" strokeWidth="2"/>
+                  <path d="M-10 29H10L11 39H-11ZM-11 48H11L13 57H-13ZM-13 12L0 1 13 12Z" fill="#e24b3a"/>
+                  <rect x="-9" y="12" width="18" height="11" fill="#ffe04a" stroke="#945049" strokeWidth="3"/>
+                </g>
+                <g className="well-hiker" style={{offsetDistance:`${stepsPct}%`}}>
+                  <g className="animate-walker" stroke="#132e51" strokeLinecap="round" strokeWidth="5">
+                    <path d="M-8 -3L0 -18 9 -3M-10 -17L2 -29 11 -20" fill="none"/>
+                    <path d="M-1 -18L1 -29" stroke="#f75538" strokeWidth="13"/>
+                    <circle cy="-40" cx="3" r="6" fill="#ffc28e" stroke="none"/>
+                    <path d="M-3 -44Q1 -49 7 -44H11" />
                   </g>
-                  <path d="M-8 40 L-5 10 L5 10 L8 40 Z" fill="#ffffff" stroke="#ef4444" strokeWidth="2" />
-                  <rect x="-6.8" y="22" width="13.6" height="6" fill="#ef4444" />
-                  <polygon points="-7,10 0,0 7,10" fill="#ef4444" />
-                  <circle cx="0" cy="14" r="3.5" fill="#fde047" />
                 </g>
               </svg>
             </div>
-
             <div className="grid grid-cols-7 gap-2 items-end h-24">
               {calm.weekSteps.map((st, i) => (
                 <div key={i} className="flex flex-col items-center gap-1 h-full justify-end group">
@@ -790,7 +718,7 @@ export function CalmHealthView({
           </CalmCard>
 
           {/* 4. SLEEP ARC + NIGHT SKY CONSTELLATION */}
-          <CalmCard>
+          <CalmCard id="well-sleep">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
@@ -815,7 +743,7 @@ export function CalmHealthView({
               </div>
               <div className="mt-4 flex flex-wrap justify-center gap-4">
                 <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
-                  Bed
+                  <Moon size={16} /> Bed
                   <input
                     type="range"
                     min={20}
@@ -829,7 +757,7 @@ export function CalmHealthView({
                   />
                 </label>
                 <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
-                  Wake
+                  <Sun size={16} /> Wake
                   <input
                     type="range"
                     min={4.5}
@@ -846,11 +774,11 @@ export function CalmHealthView({
             </div>
 
             {/* Starry Night Constellation Chart */}
-            <div className="rounded-2xl overflow-hidden bg-gradient-to-b from-slate-950 via-indigo-950 to-indigo-900 p-4 text-white">
+            <div className="well-night rounded-2xl overflow-hidden bg-gradient-to-b from-slate-950 via-indigo-950 to-indigo-900 p-4 text-white">
               <div className="flex justify-between text-[11px] text-indigo-200 mb-2">
                 <span>Last 7 nights</span>
                 <span className="tabular-nums font-semibold">
-                  Avg {(calm.weekSleepHours.reduce((s, n) => s + n, 0) / 7).toFixed(1)}h · good
+                  Avg {(calm.weekSleepHours.reduce((s, n) => s + n, 0) / 7).toFixed(1)}h
                 </span>
               </div>
               <svg viewBox="0 0 600 120" className="w-full h-28">
@@ -895,6 +823,7 @@ export function CalmHealthView({
                   const y = 100 - Math.max(0, Math.min(1, (h - 5) / 4)) * 75;
                   return (
                     <g key={i}>
+                      <title>{daysShort[i]} · {h}h</title>
                       <circle cx={x} cy={y} r="11" fill="rgba(253, 224, 71, 0.2)" className="animate-star" style={{ animationDelay: `${i * -0.6}s` }} />
                       {/* 4-point golden constellation star node */}
                       <path
@@ -913,7 +842,7 @@ export function CalmHealthView({
 
           {/* 5. TODAY'S PLATE + MEALS & GROCERIES */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <CalmCard>
+            <CalmCard id="well-plate">
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
@@ -946,7 +875,7 @@ export function CalmHealthView({
                       className="w-full text-left cursor-pointer group"
                     >
                       <div className="flex justify-between text-xs font-semibold mb-1">
-                        <span className="text-slate-700 dark:text-slate-200 group-hover:text-blue-600">{row.label}</span>
+                        <span className="text-slate-700 dark:text-slate-200 group-hover:text-blue-600">{React.createElement(foodIcons[row.key], {size:17, color:row.color})}{row.label}</span>
                         <span className="font-mono-num text-slate-500">
                           {calm.plate[row.key]}/{row.max}
                         </span>
@@ -969,7 +898,7 @@ export function CalmHealthView({
             <CalmCard>
               <div className="flex items-center justify-between mb-3">
                 <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">
-                  This week&apos;s meals
+                  <Salad className="text-emerald-500" /> This week&apos;s meals
                 </h2>
                 <span className="text-xs font-semibold text-slate-500 tabular-nums">
                   {calm.groceries.filter((g) => g.checked).length}/{calm.groceries.length} in basket
@@ -980,7 +909,7 @@ export function CalmHealthView({
                   <button
                     key={m.day}
                     type="button"
-                    onClick={() => setActiveMealDay(m.day)}
+                    aria-pressed={activeMealDay === m.day} onClick={() => setActiveMealDay(m.day)}
                     className={`px-3 py-2 rounded-2xl text-left shrink-0 transition-colors cursor-pointer ${
                       activeMealDay === m.day
                         ? 'bg-emerald-600 text-white'
@@ -1133,7 +1062,7 @@ export function CalmHealthView({
             <CalmCard className="space-y-4">
               <div>
                 <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">
-                  Therapy &amp; Prevention
+                  <HeartHandshake className="text-indigo-500" /> Therapy &amp; Prevention
                 </h2>
                 <p className="text-xs text-slate-500">Physiotherapy, stretching, skin checks, pressure-sore &amp; posture reminders.</p>
               </div>
@@ -1221,7 +1150,7 @@ export function CalmHealthView({
             <CalmCard className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">
-                  Medical Records Directory
+                  <FolderHeart className="text-blue-500" /> Medical Records Directory
                 </h2>
                 <button
                   type="button"
@@ -1296,32 +1225,7 @@ export function CalmHealthView({
           transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
           className="space-y-4"
         >
-          {/* Quick Log Chips */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-            {([
-              { k: 'urine', label: '+ Cath / Urine', cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800' },
-              { k: 'water', label: '+ Fluid', cls: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-200 dark:border-sky-800' },
-              { k: 'leak', label: '+ Leak', cls: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-200 dark:border-rose-800' },
-              { k: 'bowel', label: '+ Bowel', cls: 'bg-violet-50 text-violet-800 border-violet-200 dark:bg-violet-950/40 dark:text-violet-200 dark:border-violet-800' },
-              { k: 'dose', label: '+ Medicine', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800' },
-              { k: 'checkin', label: '+ Check-in', cls: 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-200 dark:border-orange-800' },
-              { k: 'sediment', label: '+ Sediment', cls: 'bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700' },
-            ] as const).map((chip) => (
-              <button
-                key={chip.k}
-                type="button"
-                onClick={() => onOpenEntry(chip.k as EntryKind)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer ${chip.cls}`}
-              >
-                {chip.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Render full original LifeCare view */}
-          <div className="rounded-3xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-3 sm:p-5">
-            {lifeCareContent}
-          </div>
+          <div className="well-diary">{lifeCareContent}</div>
         </motion.div>
       )}
       </AnimatePresence>

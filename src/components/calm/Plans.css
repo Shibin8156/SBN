@@ -1,0 +1,41 @@
+.summit{--peak:#7752db;overflow:clip}
+.summit-scene{position:relative;isolation:isolate;overflow:hidden;border-radius:27px;background:#272453;color:white;box-shadow:0 10px 24px #23195430;display:flex;align-items:center;height:clamp(220px,30vw,300px)}
+.summit-scene svg{position:absolute;right:0;width:min(100%,620px);height:100%;z-index:-2}
+.summit-scene:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#272453 0%,#272453bc 30%,transparent 62%)}
+.summit-scene>div{padding-left:6%;animation:peakRise .45s both}
+.summit-scene small{letter-spacing:.2em;font-size:10px;color:#ffe4b4;font-weight:800}
+.summit-scene h2{font:500 clamp(32px,4vw,52px)/1 Georgia;letter-spacing:-.045em;margin:10px 0}
+.summit-scene p{font-size:13px;color:#ffecde}
+.peak-track{height:6px;margin-top:20px;border-radius:8px;width:150px;background:#ffffff36;position:relative}
+.peak-track i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#ff9183,#ffdc78);transition:width .5s}
+.peak-track strong{position:absolute;left:108%;top:-6px;font-size:12px}
+.peak-balloon{animation:peakFly 5s ease-in-out infinite alternate}
+.peak-trail{animation:peakWalk 4s linear infinite}
+.summit nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.summit button{cursor:pointer;min-height:40px;transition:filter .2s,transform .2s}
+.summit button:hover{filter:brightness(1.12)}
+.summit button:active{transform:scale(.96)}
+.summit nav button,.peak-add{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:18px;font-size:14px;font-weight:650;padding:15px 8px;background:var(--calm-card);border:1px solid #877eda30}
+.summit nav button:nth-child(2){--peak:#079b90}
+.summit nav button:nth-child(3){--peak:#de5d78}
+.summit nav button:nth-child(4){--peak:#3672e1}
+.summit nav span{display:grid;place-items:center;background:var(--peak);width:40px;height:40px;border-radius:14px;color:white;box-shadow:inset 0 2px 4px #ffffff55,0 4px 12px color-mix(in srgb,var(--peak) 35%,transparent);transition:transform .3s}
+.summit nav button:hover span{transform:translateY(-3px) rotate(-8deg)}
+.summit nav button[aria-pressed=true]{background:color-mix(in srgb,var(--peak) 20%,var(--calm-card));border-color:var(--peak);box-shadow:inset 0 -3px var(--peak)}
+.summit .calm-card{border-radius:23px;min-width:0;overflow-wrap:anywhere}
+.summit form{flex-wrap:wrap}
+.summit form input,.summit form select{min-width:0;max-width:100%;min-height:44px}
+.summit form input[type=text]{flex:1}
+.summit button[type=submit],.summit .peak-add{background:linear-gradient(130deg,#8453db,#5046be);color:white;padding:9px 16px;border-radius:14px}
+.peak-form{display:flex;gap:10px;padding:14px;background:var(--calm-card);margin-top:12px;border-radius:20px;animation:peakRise .35s both}
+.peak-form input{padding:10px;border-radius:12px;background:var(--calm-canvas);flex:1 1 160px}
+.summit :focus-visible{outline:2px solid #a27cff;outline-offset:2px}
+@keyframes peakRise{from{opacity:0;transform:translateY(9px)}}
+@keyframes peakFly{to{translate:8px -13px}}
+@keyframes peakWalk{to{stroke-dashoffset:-44}}
+@media(max-width:700px){
+.summit nav{gap:6px}.summit nav button{flex-direction:column;padding:12px 2px;font-size:12px;gap:6px}
+.summit-scene h2{max-width:150px}.summit-scene:after{background:linear-gradient(90deg,#211940eb,#27194790 38%,transparent 72%)}
+.peak-track{width:106px}.summit form{width:100%}.summit form input{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){.summit *{animation:none!important;transition:none!important}}

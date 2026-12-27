@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Clock, Flag, MapPin, Plus, SkipForward } from 'lucide-react';
+import "./Plans.css";
+import { Plane, ChartNoAxesCombined, Check, Clock, Flag, MapPin, Plus, SkipForward } from 'lucide-react';
 import type { CalmLifeState, DailyRoutineItem } from '../../lib/calmLifeTypes';
 import { getNextRoutineSuggestion, parseHmToMinutes } from '../../lib/calmTools';
 import { AnimatedNumber, CalmCard, CalmSectionHeader, ConfettiBurst, ProgressRing } from './CalmPrimitives';
@@ -120,40 +121,44 @@ export function CalmPlansView({ calm, onUpdateCalm, toast }: Props) {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const maxMs = Math.max(4, ...calm.monthlyMilestones);
 
+  const [tripForm,setTripForm] = useState(false);
+  const steps = calm.goals.flatMap(g=>g.milestones);
+  const tabs = [
+    {key:'goals',icon:Flag,label:'Goals',title:'Your next peak',detail:steps.filter(m=>m.done).length+' of '+steps.length+' milestones',pct:overallPct},
+    {key:'routine',icon:Clock,label:'Routine',title:'Daily rhythm',detail:routineDoneCount+' of '+routines.length+' blocks done',pct:routinePct},
+    {key:'trips',icon:Plane,label:'Trips',title:'On the horizon',detail:calm.trips.length+' saved trips'},
+    {key:'review',icon:ChartNoAxesCombined,label:'Review',title:'Week in view',detail:calm.weekFocusCounts.reduce((a,b)=>a+b,0)+' focus sessions'}
+  ] as const;
+  const current=tabs.find(t=>t.key===subTab)!;
   return (
-    <div className="space-y-5 pb-10">
-      <CalmSectionHeader
-        title="Your year, step by step"
-        subtitle="What you want to achieve: goals as flags up the mountain, trips on postcards, and calm milestones."
-        right={
-          <div className="flex items-center gap-2">
-            <span className="px-3.5 py-2 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-semibold">
-              {calm.trips[0]?.location || 'Goa'} trip in 22 days
-            </span>
-          </div>
-        }
-      />
-
-      {/* Sub-tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 w-fit">
-        {([
-          { k: 'goals', label: `Goals (${calm.goals.length})` },
-          { k: 'routine', label: `Daily Routine (${routines.length})` },
-          { k: 'trips', label: `Trips & events (${calm.trips.length})` },
-          { k: 'review', label: 'Weekly review' },
-        ] as const).map((t) => (
-          <button
-            key={t.k}
-            type="button"
-            onClick={() => setSubTab(t.k)}
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-              subTab === t.k ? 'bg-slate-900 dark:bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+    <div className="summit space-y-4 pb-10" data-page={subTab}>
+      <div className="summit-scene">
+        <svg aria-hidden="true" viewBox="0 0 440 240" preserveAspectRatio="xMaxYMax slice">
+          <defs>
+            <linearGradient id="peakSky" x2="0" y2="1"><stop stopColor="#4858bc"/><stop offset=".42" stopColor="#f79795"/><stop offset=".65" stopColor="#ffce88"/></linearGradient>
+            <path id="pine" d="M0 0l-5 13h3l-6 10h4l-7 12h22L4 23h4L2 13h3Z"/>
+          </defs>
+          <path fill="url(#peakSky)" d="M0 0H440V240H0Z"/>
+          <circle cx="333" cy="106" r="64" fill="#fff2a423"/><circle cx="333" cy="106" r="47" fill="#fff2a443"/><circle cx="333" cy="106" r="34" fill="#fff2b0"/>
+          <path fill="#c26786" d="M0 160L135 87 224 153 289 90 350 149 440 76V240H0"/>
+          <path fill="#73508e" d="M0 185L190 145 257 111 313 155 381 76 440 127V240H0"/>
+          <path fill="#483977" d="M381 76L357 145 393 125 440 161V127Z"/>
+          <path fill="#ffe4cd" d="M347 116L381 76 417 107 391 98 383 107 378 93 368 107 365 102Z"/>
+          <path fill="#343064" d="M0 110L111 161 215 127 319 184 440 132V240H0"/>
+          <path fill="#161d46" d="M0 187Q129 123 251 199T440 161V240H0"/>
+          <g fill="#151c43">{[0,1,2,3,4,5,6,7,8].map(i=><use key={i} href="#pine" transform={`translate(${314+i*16} ${208-i*i*.86-(i%3)*12}) scale(${1+i*.11})`}/>)}</g>
+          <path d="M190 241Q314 190 277 175T348 146L382 80" stroke="#ffdc91" strokeWidth="2" fill="none" strokeDasharray="5 6" className="peak-trail"/>
+          <path d="M381 77V44" stroke="white" strokeWidth="2"/><path fill="#ff594f" d="M382 44L409 51 382 60Z"/>
+          <g className="peak-balloon" transform="translate(267 50)">
+            <path fill="#ffba61" d="M-4 17C-44-28 44-28 4 17Z"/><path fill="#f65365" d="M-2 17C-20-28 20-28 2 17Z"/><rect x="-4" y="20" width="8" height="6" rx="2" fill="#492852"/>
+          </g>
+        </svg>
+        <div key={subTab}>
+          <small>MY PLANS</small><h2>{current.title}</h2><p>{current.detail}</p>
+          {'pct' in current && <div className="peak-track"><i style={{width:current.pct+'%'}}/><strong>{current.pct}%</strong></div>}
+        </div>
       </div>
+      <nav aria-label="Plan sections">{tabs.map(t=><button key={t.key} aria-pressed={subTab===t.key} onClick={()=>setSubTab(t.key)}><span><t.icon/></span>{t.label}</button>)}</nav>
 
       <AnimatePresence mode="wait">
       {subTab === 'goals' && (
@@ -165,94 +170,16 @@ export function CalmPlansView({ calm, onUpdateCalm, toast }: Props) {
           transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
           className="space-y-5"
         >
-          {/* Scenic Mountain Climb SVG */}
-          <div className="calm-card overflow-hidden p-0 border-sky-200/70 dark:border-slate-700">
-            <div className="relative h-56 sm:h-64 bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-50 dark:from-slate-800 dark:via-slate-900 dark:to-slate-950">
-              <div className="absolute top-4 left-4 z-10 px-3 py-1 rounded-full bg-white/85 dark:bg-slate-900/80 text-xs font-semibold text-slate-800 dark:text-slate-100 shadow-sm tabular-nums">
-                {overallPct}% of the way up
-              </div>
-              <svg viewBox="0 0 900 260" preserveAspectRatio="none" className="w-full h-full">
-                {/* Drifting clouds */}
-                <g className="animate-cloud" opacity="0.82">
-                  <ellipse cx="210" cy="64" rx="46" ry="14" fill="#ffffff" />
-                  <ellipse cx="235" cy="58" rx="26" ry="11" fill="#ffffff" />
-                </g>
-                <g className="animate-cloud" opacity="0.7" style={{ animationDelay: '-5s' }}>
-                  <ellipse cx="780" cy="56" rx="38" ry="12" fill="#ffffff" />
-                </g>
-                {/* Back ridge */}
-                <path d="M0 240 L210 120 L380 185 L590 70 L900 220 L900 260 L0 260 Z" fill="#cbd5e1" opacity="0.55" />
-                {/* Main peak */}
-                <path d="M0 260 L150 205 L430 140 L690 48 L900 180 L900 260 Z" fill="#6366f1" opacity="0.78" />
-                {/* Snow cap */}
-                <path d="M625 71 L690 48 L745 82 L712 89 L690 74 L662 92 Z" fill="#ffffff" />
-                {/* Front green hills */}
-                <path d="M0 260 L0 218 Q 220 180 480 215 T 900 205 L900 260 Z" fill="#10b981" opacity="0.9" />
-                {/* Tiny basecamp cottage with rising chimney smoke */}
-                <g transform="translate(86, 212)">
-                  <rect x="4" y="-12" width="4" height="8" rx="1" fill="#9a3412" />
-                  <circle cx="6" cy="-16" r="3.2" fill="#ffffff" opacity="0.65" className="animate-smoke" />
-                  <circle cx="6" cy="-16" r="2.8" fill="#ffffff" opacity="0.55" className="animate-smoke" style={{ animationDelay: '-1.4s' }} />
-                  <circle cx="6" cy="-16" r="2.4" fill="#ffffff" opacity="0.45" className="animate-smoke" style={{ animationDelay: '-2.8s' }} />
-                  <rect x="-10" y="0" width="20" height="14" rx="2" fill="#fef3c7" />
-                  <polygon points="-13,0 0,-11 13,0" fill="#ec4899" />
-                  <rect x="-2.5" y="6" width="5" height="8" rx="1" fill="#78350f" />
-                </g>
-                {/* Animated marching dotted path */}
-                <path
-                  d="M98 224 Q 260 198 370 165 T 555 110 T 690 54"
-                  fill="none"
-                  stroke="#ffffff"
-                  strokeWidth="4"
-                  strokeDasharray="10 8"
-                  strokeLinecap="round"
-                  className="animate-path-flow"
-                />
-                {/* Goal flags fluttering gently */}
-                {calm.goals.slice(0, 4).map((g, i) => {
-                  const pct = goalPct(g);
-                  const pts = [
-                    { x: 265, y: 186 },
-                    { x: 405, y: 152 },
-                    { x: 525, y: 118 },
-                    { x: 645, y: 74 },
-                  ];
-                  const pt = pts[i] || pts[0];
-                  return (
-                    <g
-                      key={g.id}
-                      transform={`translate(${pt.x}, ${pt.y})`}
-                      className="cursor-pointer"
-                      onClick={() => setActiveGoalId(g.id)}
-                    >
-                      <line x1="0" y1="0" x2="0" y2="-36" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" />
-                      <path
-                        d="M0 -36 L26 -27 L0 -18 Z"
-                        fill={g.color}
-                        className="animate-flag"
-                        style={{ animationDelay: `${i * -0.45}s` }}
-                      />
-                      <rect x="-48" y="-59" width="96" height="20" rx="10" fill="rgba(255,255,255,0.95)" />
-                      <text x="0" y="-45" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#0f172a">
-                        {pct}% · {g.label.slice(0, 12)}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
-          </div>
-
           {/* Goal Switcher + Milestones */}
           <CalmCard>
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <div>
                 <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
                   <Flag className="w-4 h-4 text-blue-600" />
-                  Goals 2027
+                  My goals
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {calm.goals.length} goals · tap a flag or tab to check off milestones
+                  {calm.goals.length} goals · choose one to update milestones
                 </p>
               </div>
               <form onSubmit={addGoal} className="flex gap-2">
@@ -613,6 +540,23 @@ export function CalmPlansView({ calm, onUpdateCalm, toast }: Props) {
           transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
           className="grid grid-cols-1 md:grid-cols-2 gap-5"
         >
+          <div className="md:col-span-2">
+            <button className="peak-add" onClick={()=>setTripForm(!tripForm)}><Plus/>{tripForm?'Close form':'Plan a trip'}</button>
+            {tripForm && <form className="peak-form" onSubmit={e=>{
+              e.preventDefault();
+              const data=new FormData(e.currentTarget);
+              const location=String(data.get('location')).trim();
+              if(!location)return;
+              const trip={id:'trip-'+Date.now(),location,title:String(data.get('title')).trim()||location,date:String(data.get('date')),checklist:['Book travel','Confirm stay','Pack essentials'].map(label=>({id:label,label,done:false}))};
+              onUpdateCalm(c=>({...c,trips:[trip,...c.trips]}));
+              setTripForm(false);
+            }}>
+              <input name="location" placeholder="Destination" required/>
+              <input name="title" placeholder="Trip name (optional)"/>
+              <input type="date" aria-label="Departure date" name="date" required/>
+              <button className="peak-add">Save trip</button>
+            </form>}
+          </div>
           {calm.trips.map((tr) => (
             <CalmCard key={tr.id}>
               <div className="flex items-start justify-between mb-3">

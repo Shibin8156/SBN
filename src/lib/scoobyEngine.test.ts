@@ -146,3 +146,121 @@ test('navigates by voice, answers questions, triggers confirmation gates, and ha
   const undo = interpretScoobyCommand('അത് മാറ്റുക', calm, lc, TODAY, NOW_HM);
   assert.equal(undo.kind, 'undo');
 });
+
+test('mobile wake variants, punctuation and microphone checks get a spoken reply', () => {
+  const calm = buildDefaultCalmState('Ria');
+  const ask = (text: string) => interpretScoobyCommand(text, calm, emptyStore(), TODAY, NOW_HM);
+  for (const text of ['Hey, Scooby!', 'Hello Scoobie', 'ഹേയ് സ്കൂബി', 'സ്കോബി', 'ഹലോ സ്കൂബീ!']) {
+    assert.equal(containsWakeWord(text), true, text);
+    assert.equal(stripWakeWord(text), '', text);
+    assert.equal(ask(text).kind, 'greeting', text);
+    assert.ok(ask(text).spokenText);
+  }
+  assert.equal(ask('Hey Scooby, can you hear me?').kind, 'greeting');
+  assert.equal(ask('സ്കോബി കേൾക്കുന്നുണ്ടോ').lang, 'ml');
+  assert.equal(ask('Hey Scooby, undo.').kind, 'undo');
+  assert.equal(ask('Save a note buy petrol').lang, 'en');
+  assert.equal(ask('Please delete my files.').kind, 'confirm');
+});
+
+test('navigation shortcuts and conversational navigation use the same spoken response', () => {
+  const calm = buildDefaultCalmState('Ria');
+  const targets = {
+    Today: 'today', Calendar: 'calendar', Plans: 'plans', Health: 'health', LifeCare: 'health',
+    Money: 'money', Family: 'family', Reading: 'reading', Journal: 'journal', Docs: 'docs',
+    'Home & Car': 'home', Notes: 'notes', Bible: 'reading', 'Life Care': 'health',
+  };
+  for (const [name, tab] of Object.entries(targets)) {
+    const result = interpretScoobyCommand(`Hey Scooby! Can you please open ${name}?`, calm, emptyStore(), TODAY, NOW_HM);
+    assert.equal(result.navigateTo, tab, name);
+    assert.equal(result.kind, 'navigate', name);
+    assert.match(result.spokenText, /Opening/);
+  }
+  const ml = interpretScoobyCommand('സ്കോബി ബൈബിൾ തുറക്കാമോ?', calm, emptyStore(), TODAY, NOW_HM);
+  assert.equal(ml.navigateTo, 'reading');
+  assert.match(ml.spokenText, /തുറക്കുന്നു/);
+});
+
+test('spoken briefings include titles and times, skipping completed and out of date items', () => {
+  const calm = buildDefaultCalmState('Ria');
+  const tomorrow = addDaysIso(TODAY, 1);
+  calm.tasks = [
+    { id: 't', title: 'Call home', category: 'Life', topThree: true, done: false, durationLabel: '10m' },
+    { id: 't2', title: 'Shop', category: 'Life', topThree: false, done: false, durationLabel: '15m', dueDate: tomorrow },
+  ];
+  calm.events = [
+    { id: 'a', title: 'Breakfast', time: '08:00', date: TODAY, category: 'Life' },
+    { id: 'b', title: 'Movie', time: '16:00', date: TODAY, category: 'Life' },
+    { id: 'c', title: 'Meeting', time: '17:00', date: TODAY, category: 'Work', done: true },
+    { id: 'd', title: 'Concert', time: '18:00', date: tomorrow, category: 'Life' },
+  ];
+  const ask = (text: string) => interpretScoobyCommand(text, calm, emptyStore(), TODAY, NOW_HM);
+  for (const text of ['Daily briefing', 'Brief me', 'Plan my day', 'My day', 'What’s on today?', 'ഇന്നത്തെ പ്ലാൻ']) {
+    const result = ask(text);
+    assert.equal(result.kind, 'answer', text);
+    assert.match(result.spokenText, /4:00 PM.*Movie.*Call home/);
+    assert.doesNotMatch(result.spokenText, /Breakfast|Meeting|Concert|Shop/);
+  }
+  assert.match(ask('Top priorities').spokenText, /Call home/);
+  assert.doesNotMatch(ask('Top priorities').spokenText, /Movie/);
+  assert.match(ask('Next event').spokenText, /Movie/);
+  assert.match(ask('What’s on my calendar tomorrow?').spokenText, /Concert/);
+  assert.match(ask('നാളെ എന്തൊക്കെ പരിപാടി ഉണ്ട്').spokenText, /Concert.*Shop/);
+  assert.match(ask('What time is it?').spokenText, /2:30 PM/);
+  assert.match(ask('ഇപ്പോൾ സമയം എത്ര').spokenText, /2:30 PM/);
+});
+
+test('questions, negations, notes and reminders never create accidental health entries', () => {
+  const calm = buildDefaultCalmState('Ria');
+  const ask = (text: string) => interpretScoobyCommand(text, calm, emptyStore(), TODAY, NOW_HM);
+  for (const phrase of [
+    'Did I take my medicine', 'Did I drink water', 'I haven’t taken my medicine',
+    'No leakage', 'ഞാൻ ഭക്ഷണം കഴിച്ചു', 'മരുന്ന് കഴിച്ചോ', 'മരുന്ന് കഴിച്ചില്ല', 'ഇന്ന് എത്ര വെള്ളം കുടിച്ചു',
+    'How much have I spent today', 'എത്ര രൂപ ഇന്ന് ചെലവായി', 'Can you show my appointments?',
+  ]) {
+    assert.equal(ask(phrase).lifecarePatch, undefined, phrase);
+    assert.equal(ask(phrase).calmPatch, undefined, phrase);
+  }
+  const ml = ask('നാളെ മരുന്ന് കഴിക്കാൻ ഓർമ്മിപ്പിക്കൂ');
+  assert.equal(ml.kind, 'task');
+  assert.equal(ml.lifecarePatch, undefined);
+  assert.equal(ml.calmPatch!(calm).tasks[0].title, 'മരുന്ന് കഴിക്കാൻ');
+  assert.equal(ml.calmPatch!(calm).tasks[0].dueDate, '2026-12-21');
+  const task = ask('Could you please add a task to drink water tomorrow?');
+  assert.equal(task.calmPatch!(calm).tasks[0].title, 'Drink water');
+  assert.equal(task.lifecarePatch, undefined);
+  assert.equal(ask('Save a note about my next appointment').kind, 'note');
+  assert.equal(ask('I spent 500 on medicine').kind, 'expense');
+  assert.equal(ask('Log 0 ml water').kind, 'help');
+  assert.equal(ask('ഞാൻ ൨ ഗ്ലാസ് വെള്ളം കുടിച്ചു').lifecarePatch!(emptyStore()).data.me.water[0].ml, 500);
+  assert.equal(ask('I drank 350 millilitres of water').lifecarePatch!(emptyStore()).data.me.water[0].ml, 350);
+  assert.equal(extractSpokenTime('വൈകുന്നേരം 6 മണിക്ക്'), '18:00');
+  assert.equal(extractSpokenTime('at 6 p.m.'), '18:00');
+});
+
+test('spoken totals use the app date, with English fallback for Malayalam speech', () => {
+  const calm = buildDefaultCalmState('Ria');
+  calm.receipts = [
+    { id: 'r1', date: TODAY, time: '08:00', amount: 125, category: 'Food', title: 'Breakfast' },
+    { id: 'r2', date: addDaysIso(TODAY, -1), time: '10:00', amount: 900, category: 'Home', title: 'Tools' },
+  ];
+  const ask = (text: string, pref: 'auto' | 'en' = 'auto') => interpretScoobyCommand(text, calm, emptyStore(), TODAY, NOW_HM, pref);
+  assert.match(ask('How much did I spend today?').spokenText, /125\.00/);
+  assert.match(ask('ഇന്ന് എത്ര രൂപ ചെലവായി?').spokenText, /125\.00/);
+  assert.match(ask('ഇന്ന് എത്ര വെള്ളം കുടിച്ചു?').spokenText, /വെള്ളം/);
+  assert.match(ask('ഇന്ന് എത്ര വെള്ളം കുടിച്ചു?', 'en').spokenText, /glasses of water/);
+});
+
+test('medicine questions use dated LifeCare entries and ambiguous commands cannot mark the wrong dose', () => {
+  const calm = buildDefaultCalmState('Ria');
+  const lc = emptyStore();
+  const result = interpretScoobyCommand('I took my medicine', calm, lc, TODAY, NOW_HM);
+  const logged = result.lifecarePatch!(lc);
+  assert.match(interpretScoobyCommand('മരുന്ന് കഴിച്ചോ', calm, logged, TODAY, NOW_HM).spokenText, /2:30 PM/);
+  assert.match(interpretScoobyCommand('Did I take my medicine?', calm, logged, addDaysIso(TODAY, 1), NOW_HM).spokenText, /don't see a dose/);
+  calm.medications = calm.medications!.map(m => ({ ...m, status: 'pending' }));
+  const ambiguous = interpretScoobyCommand('I took my medicine', calm, lc, TODAY, NOW_HM);
+  assert.equal(ambiguous.kind, 'help');
+  assert.equal(ambiguous.lifecarePatch, undefined);
+  assert.equal(ambiguous.calmPatch, undefined);
+});

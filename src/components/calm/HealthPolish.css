@@ -1,0 +1,365 @@
+.well-view {
+  --well-text:#132d46;
+  --well-muted:#526782;
+  --well-line:#dfe8f0;
+  --well-accent:#08786f;
+  --well-soft:#eff7f8;
+  container: health / inline-size;
+  color:var(--well-text);
+}
+.dark .well-view {
+  --well-text:#edf7ff;
+  --well-muted:#afc4d9;
+  --well-line:#2b4059;
+  --well-accent:#72eddb;
+  --well-soft:#1a3144;
+}
+.well-view :where(.well-banner,.well-tools,.well-cards,.well-log-chips) button {
+  cursor:pointer;
+  transition:translate .24s var(--spring),scale .22s var(--spring),color .2s,background-color .2s,box-shadow .24s;
+}
+.well-view :where(button,input,select,textarea):focus-visible {outline:3px solid #26b3e7;outline-offset:2px}
+.well-view button:disabled {opacity:.55;cursor:default}
+.well-view button:active:not(:disabled) {scale:.96}
+.well-banner {
+  position:relative;
+  overflow:clip;
+  isolation:isolate;
+  display:grid;
+  grid-template-columns:1fr 25% auto;
+  align-items:center;
+  padding:22px 3cqw;
+  background:radial-gradient(ellipse at 51% 115%,#48edc193,transparent 60%),
+    radial-gradient(ellipse at 46% 8%,#00aca882,transparent 39%),
+    linear-gradient(112deg,#07385a,#036f79 47%,#025e77 90%,#094472);
+  border-radius:27px;
+  color:white;
+  box-shadow:0 14px 28px -16px #064a6480,inset 0 1px 1px #77fff75e;
+}
+.well-banner:before,.well-banner:after {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  height:135%;
+  width:125%;
+  left:-14%;
+  top:73%;
+  border-radius:50%;
+  transform:rotate(-7deg);
+  border-top:1px solid #78ffe94f;
+  background:linear-gradient(#00d3de4f,transparent 40%);
+}
+.well-banner:after {top:82%;transform:rotate(6deg);background:linear-gradient(#7affe549,transparent 37%)}
+.well-copy {z-index:1}
+.well-kicker,.well-pause,.well-tools,.well-fast,.well-fast button,.well-modes,.well-modes button,
+.well-rings button>span,.well-log-chips,.well-log-chips button,.well-drops,.well-muscles,.well-muscles button {
+  display:flex;
+  align-items:center;
+  gap:7px;
+}
+.well-kicker {text-transform:uppercase;letter-spacing:.12em;font-size:10px;font-weight:700;color:#adfff0}
+.well-pause {border-radius:50%;background:#043e5c52;border:1px solid #ffffff4a;width:30px;height:30px;justify-content:center}
+.well-copy h1 {
+  color:white;
+  font:500 clamp(32px,3.65cqw,44px)/1.04 var(--font-serif);
+  letter-spacing:-.038em;
+  margin:9px 0;
+}
+.well-copy em {font-weight:400;color:#a4ffe6}
+.well-copy p {font-size:13px;color:#e6fcff}
+.well-copy b {font:650 17px var(--font-num);color:#aeffeb}
+.well-heart {width:112%;justify-self:center;filter:drop-shadow(0 13px 13px #052c503f);pointer-events:none}
+.well-pulse {transform-origin:144px 100px;animation:well-heartbeat 3s ease-in-out infinite}
+.well-trace {animation:well-pulse-line 3s linear infinite}
+.well-floating {animation:well-float 5s ease-in-out infinite alternate}
+.well-shine {animation:well-shimmer 2.4s ease-in-out infinite alternate}
+@keyframes well-heartbeat {0%,32%,100%{scale:1}9%{scale:1.075}17%{scale:1}24%{scale:1.04}}
+@keyframes well-pulse-line {to{stroke-dashoffset:-294}}
+@keyframes well-float {from{translate:1px -4px}to{translate:-2px 5px}}
+@keyframes well-shimmer {to{opacity:.4}}
+.well-rings {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:4px;
+  padding:12px 9px;
+  border-radius:23px;
+  background:linear-gradient(120deg,#dafcff20,#ffffff08),#012c5161;
+  box-shadow:inset 0 1px 1px #ffffff1c,0 7px 21px #001c4020;
+  border:1px solid #ffffff36;
+  width:clamp(358px,38cqw,415px);
+}
+.well-rings button {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  border-radius:17px;
+  padding:6px 0;
+  min-width:0;
+  color:white;
+}
+.well-rings button>span {gap:4px;font-size:11px;font-weight:650}
+.well-rings button>div {
+  background:#00305570;
+  box-shadow:inset 0 0 12px #00132854,0 3px 8px #00214626;
+  font:600 13px var(--font-num);
+}
+.well-rings button>div>svg {width:100%;height:100%}
+.well-rings button>div>svg circle+circle {animation:well-ring .9s var(--spring)}
+@keyframes well-ring {from{stroke-dasharray:0 160}}
+.well-tools {justify-content:space-between;gap:12px;flex-wrap:wrap}
+.well-modes {
+  padding:4px;
+  border-radius:32px;
+  box-shadow:0 4px 14px #17346509;
+  background:var(--calm-card);
+  border:1px solid var(--well-line);
+  gap:3px;
+}
+.well-modes button,.well-fast button,.well-log-chips button {
+  min-height:40px;
+  justify-content:center;
+  border-radius:25px;
+  padding:6px 15px;
+  font-size:12px;
+  font-weight:650;
+  white-space:nowrap;
+}
+.well-modes button {position:relative;color:var(--well-muted)}
+.well-modes button>* {position:relative}
+.well-modes .well-tab-highlight {
+  position:absolute;
+  inset:0;
+  background:linear-gradient(118deg,#006575,#048374);
+  border-radius:inherit;
+  box-shadow:0 3px 7px #035c6e33,inset 0 1px #fff3;
+}
+.well-modes button[aria-pressed=true] {color:white}
+.well-fast button {background:#fff2d8;color:#814402;border:1px solid #ffda99}
+.well-fast button+button {background:#ffeaf1;color:#a41f4e;border-color:#fec8d7}
+.dark .well-fast button {background:#3a2c20;color:#ffdb98;border-color:#6f4a19}
+.dark .well-fast button+button {background:#3c203a;color:#ffb3ce;border-color:#63314b}
+.well-log-chips {flex-wrap:wrap;padding:2px 1px}
+.well-log-chips button {padding-inline:13px;min-height:39px}
+.well-cards .calm-card {
+  min-width:0;
+  scroll-margin-top:78px;
+  border:1px solid var(--well-line);
+  border-radius:24px;
+  box-shadow:0 6px 18px #1f515907;
+  transform:none;
+  animation-fill-mode:backwards;
+}
+.well-cards .calm-card:hover {transform:none}
+.well-cards .calm-card h2 {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font:600 21px/1.2 var(--font-display);
+  letter-spacing:-.025em;
+  color:var(--well-text);
+}
+.well-cards h2:focus {outline:none}
+.well-cards h2 svg {
+  padding:7px;
+  width:34px;height:34px;
+  border-radius:12px;
+  background:color-mix(in srgb,currentColor 12%,transparent);
+  box-shadow:inset 0 1px #ffffff1f;
+  flex-shrink:0;
+}
+.well-cards .text-slate-400,.well-cards .text-slate-500 {color:var(--well-muted)}
+.well-cards h2+p {margin-top:6px;line-height:1.5}
+.well-cards .calm-card>div:first-child {gap:10px}
+.well-cards .calm-card>div:first-child>button,#well-gym>div:first-child>span {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-height:36px;
+  flex-shrink:0;
+}
+.well-aquarium {
+  position:relative;isolation:isolate;
+  border-radius:20px;overflow:clip;
+  padding:13px 0 3px;
+  background:radial-gradient(ellipse at 45% -8%,#edffff,transparent 50%),
+    linear-gradient(180deg,#8cf3f4 0%,#48cfea 28%,#129ccc 70%,#0872a4);
+  box-shadow:inset 0 0 0 1px #0d8bb81a;
+}
+.dark .well-aquarium {background:radial-gradient(ellipse at 48% 0,#59e3d8,transparent 58%),linear-gradient(#007f9f,#05447b 80%,#082b5b)}
+.well-sea,.well-light {position:absolute;inset:0;pointer-events:none;z-index:-1}
+.well-sea:before,.well-sea:after {
+  content:"";position:absolute;left:-10%;width:120%;height:65%;bottom:-45%;
+  background:#073f803d;border-radius:50%;transform:rotate(3deg);
+}
+.well-sea:after {transform:rotate(-3deg);bottom:-53%;background:#47cdd651}
+.well-light {
+  background:linear-gradient(112deg,transparent 12%,#fff3 13%,#fff1 17%,transparent 18% 25%,#fff2 26%,transparent 35% 46%,#fff3 47%,transparent 52% 65%,#fff2 66%,transparent 70% 77%,#fff2 78%,transparent 84%);
+  mask-image:linear-gradient(black 0%,transparent 94%);
+  animation:well-rays 12s ease-in-out infinite alternate;
+}
+.well-reef {position:absolute;width:min(43%,355px);bottom:0}
+.well-right {right:0}
+.well-left {left:0}
+.well-swim {animation:well-swim 7s ease-in-out infinite alternate}
+.well-right .well-swim {animation-delay:-4s}
+.well-bubble {animation:well-rise 7.4s linear infinite}
+@keyframes well-swim {from{transform:translate(-25px,9px) rotate(6deg)}to{transform:translate(24px,-10px) rotate(-7deg)}}
+@keyframes well-rise {0%{opacity:0;translate:0 30px}20%{opacity:.76}90%,100%{translate:10px -82px;opacity:0}}
+@keyframes well-rays {to{translate:7% 0;opacity:.72}}
+.well-bottle {margin:auto}
+.well-bottle>span:last-of-type {display:flex;align-items:center;gap:5px;padding:8px 16px;font-size:12px;background:linear-gradient(135deg,#135ecd,#263ec6);box-shadow:0 5px 10px #0d3a8138,inset 0 1px #fff4}
+.well-bottle>svg {
+  filter:drop-shadow(0 8px 7px #01326b52);
+  transition:transform .34s var(--spring);
+}
+.well-drops {margin:14px auto 0;flex-wrap:wrap;justify-content:center;gap:6px}
+.well-drops button {border-radius:14px;width:37px;height:37px;display:grid;place-items:center;background:var(--well-soft);border:1px solid var(--well-line)}
+.well-drops button[data-full=true] {background:linear-gradient(160deg,#35d4fb,#1967e5);box-shadow:inset 0 1px #fff6,0 4px 8px #097ee125;border-color:transparent}
+.well-drops button[data-full=true] svg {color:white;fill:#effdff;animation:well-pop .38s var(--spring)}
+.well-drops button[data-full=false] svg {color:#7a9bb8}
+.well-hydration p {text-align:center;font-size:12px}
+.well-water-info {display:flex;flex-wrap:wrap;gap:3px 15px}
+.well-water-info span {display:flex;align-items:center;gap:4px}
+.well-water-info svg {color:var(--well-accent)}
+#well-water>div:first-child button {font-size:11px}
+@keyframes well-pop {from{transform:scale(.45) rotate(-15deg)}65%{transform:scale(1.16)}}
+
+#well-gym button[aria-pressed] {
+  display:grid;place-items:center;
+  width:35px;height:35px;
+  background:var(--well-soft);border:1px solid var(--well-line);
+  border-radius:12px;
+}
+#well-gym button[aria-pressed=true] {color:white;background:linear-gradient(135deg,#ff6f9b,#d52675);border:0;box-shadow:0 4px 9px #fc5b8b32}
+#well-gym button[aria-pressed=true] svg {animation:well-pop .36s var(--spring)}
+.well-body {
+  display:flex;flex-direction:column;align-items:center;
+  border:1px solid var(--well-line);border-radius:19px;padding:14px;
+  background:radial-gradient(ellipse at 50% 45%,#a5b5ff33,transparent 66%),var(--well-soft);
+}
+.well-body strong {font-size:12px}
+.well-body>span {font-size:11px;margin-top:9px;color:var(--well-muted)}
+.well-figure {height:185px;filter:drop-shadow(0 5px 4px #152a5f16);margin:7px auto}
+.well-zone {cursor:pointer;transition:opacity .3s,fill .3s}
+.well-muscles {justify-content:center;flex-wrap:wrap;gap:4px}
+.well-muscles button {gap:4px;font-size:11px;min-height:30px;border-radius:12px;padding:3px 7px;font-weight:600}
+.well-muscles i {width:8px;height:8px;border-radius:50%}
+#well-gym .well-muscles button[aria-pressed] {display:flex;width:auto;height:auto;background:var(--calm-card)}
+#well-gym .well-muscles button[aria-pressed=true] {background:#344575}
+.well-trail {border-radius:17px;overflow:clip}
+.well-trail svg {width:100%;display:block}
+.well-hiker {offset-path:path("M52 124L271 102L497 134L725 75");offset-rotate:0deg;offset-anchor:0 0;transition:offset-distance .7s}
+.well-wind {animation:well-breeze 15s ease-in-out infinite alternate}
+@keyframes well-breeze {to{translate:40px 0}}
+#well-steps .animate-bar-rise {background-image:linear-gradient(180deg,#12cabb7a,#19ae9a00)}
+#well-sleep label {background:var(--well-soft);padding:9px 12px;border-radius:16px}
+#well-sleep label:first-child svg {color:#8b73ff}
+#well-sleep label+label svg {color:#f89522}
+.well-night {background:radial-gradient(ellipse at bottom right,#784cb2,transparent 62%),radial-gradient(ellipse at top left,#265384,transparent 58%),#171741}
+.well-night polyline {filter:drop-shadow(0 0 5px #b4d5ff);stroke:#b9cbff}
+.well-night text {font-size:13px;fill:#e0eeff}
+#well-plate button {min-height:44px}
+#well-plate button span:first-child {display:inline-flex;align-items:center;gap:7px}
+.well-cards :is(input:not([type=checkbox],[type=range]),select,textarea) {min-height:38px;min-width:0}
+.well-cards form button[type=submit] {min-height:38px}
+@media(hover:hover) {
+  .well-rings button:hover {translate:0 -3px;background:#ffffff14}
+  .well-modes button:hover:not([aria-pressed=true]),.well-pause:hover {background-color:#53bca025}
+  .well-fast button:hover,.well-log-chips button:hover,.well-drops button:hover,#well-gym button[aria-pressed]:hover {translate:0 -2px;box-shadow:0 5px 10px #17336518}
+  .well-bottle:hover>svg {transform:translateY(-3px) rotate(2deg)}
+}
+@container health (max-width:880px) {
+  .well-banner {grid-template-columns:1fr 36%;padding:19px 4cqw;gap:14px 0}
+  .well-heart {width:100%;height:153px}
+  .well-rings {grid-column:1/-1;width:100%;padding:7px}
+  .well-rings button {flex-direction:row;justify-content:center;gap:5px}
+  .well-rings button>div {width:45px!important;height:45px!important;font-size:11px}
+  .well-rings button>span {flex-direction:column}
+  .well-copy h1 {font-size:36px}
+  .well-copy br {display:none}
+  .well-modes button,.well-fast button {padding-inline:12px}
+  .well-tools {gap:8px}
+  .well-heart {margin-block:-11px}
+}
+@container health (max-width:650px) {
+  .well-rings button {flex-direction:column}
+  .well-rings button>span {flex-direction:row}
+  .well-modes,.well-fast {width:100%}
+  .well-modes button,.well-fast button {flex:auto}
+  .well-copy h1 {font-size:32px}
+  .well-copy br {display:block}
+  .well-heart {width:120%;max-width:none}
+  .well-cards .calm-card {padding:16px;border-radius:20px}
+  .well-drops {gap:4px}
+  .well-drops button {width:min(10cqw,36px);height:36px;border-radius:11px}
+  .well-bottle>svg {width:105px;height:158px}
+  .well-aquarium {padding-bottom:6px}
+  .well-reef {width:46%}
+  .well-view .well-cards h2 {font-size:19px}
+  .well-cards .calm-card>div:first-child>button {padding-inline:10px}
+  .well-cards .calm-card>div:first-child {flex-wrap:wrap}
+  #well-water>div:first-child {flex-wrap:nowrap}
+  #well-gym .divide-y>div {display:grid;grid-template-columns:minmax(0,1fr) auto}
+  #well-gym .divide-y>div>div:first-child {gap:7px}
+  #well-gym .divide-y>div>div:last-child {gap:5px}
+  #well-gym .divide-y .truncate {white-space:normal;overflow-wrap:anywhere}
+  #well-gym .divide-y button[aria-pressed] {width:32px;height:35px}
+  #well-gym .divide-y>div>div:first-child>span {width:23px;height:23px}
+  .well-log-chips button {flex:auto}
+  .well-log-chips button:last-child {flex:none}
+  #well-water>div:first-child {align-items:flex-start}
+  .well-night {padding:13px}
+  .well-night>svg {height:auto;width:100%}
+  .well-night text {font-size:17px}
+  .well-cards .grid-cols-2>input {max-width:100%}
+}
+@container health (max-width:480px) {
+  .well-banner {padding:14px 12px;border-radius:21px}
+  .well-heart {margin-right:10px}
+  .well-copy {padding-left:3px}
+  .well-kicker {font-size:9px;letter-spacing:.08em;gap:5px}
+  .well-copy h1 {font-size:clamp(25px,7.9cqw,33px);margin-block:7px}
+  .well-copy p {font-size:11px}
+  .well-copy b {font-size:14px}
+  .well-rings {gap:1px;padding:5px 0;border-radius:16px}
+  .well-rings button {gap:6px}
+  .well-rings button>span {font-size:10px;gap:3px}
+  .well-rings button>span svg {width:11px;height:11px}
+  .well-rings button>div {width:43px!important;height:43px!important}
+  .well-modes button {font-size:11px;gap:4px;padding-inline:5px}
+  .well-modes button svg {width:15px}
+  .well-cards .calm-card {padding:14px}
+  .well-hydration p {font-size:11px}
+  .well-log-chips {gap:6px}
+  .well-log-chips button {padding-inline:8px;font-size:11px;min-height:37px;gap:4px}
+  .well-log-chips button:last-child {flex:auto}
+  #well-water>div:first-child {gap:6px}
+  .well-heart {width:125%}
+  .well-cards .grid-cols-2 :is(input,textarea,select) {padding-inline:7px}
+  .well-aquarium {border-radius:16px}
+  .well-reef {width:50%}
+  .well-bottle>svg {width:95px;height:144px}
+  #well-sleep label {justify-content:space-between;width:100%}
+  #well-sleep label input {flex:1}
+  #well-gym .divide-y>div {gap:8px}
+  .well-muscles button {min-height:34px}
+  .well-modes {gap:1px}
+}
+@container health (max-width:319px) {
+  .well-modes button {white-space:normal;line-height:1.2}
+  .well-kicker {letter-spacing:0}
+  #well-gym .divide-y>div {grid-template-columns:1fr}
+  #well-gym .divide-y>div>div:last-child {margin-left:30px}
+  .well-rings button>span svg {display:none}
+  .well-fast button {padding-inline:7px;font-size:11px}
+  .well-rings button>div {width:39px!important;height:39px!important;font-size:10px}
+  .well-drops {gap:3px}
+}
+.well-view[data-paused=true] :is(.well-banner,.well-cards) * {animation-play-state:paused}
+.well-view[data-paused=true] .calm-stagger,.well-view[data-paused=true] .animate-bar-rise,.well-view[data-paused=true] .well-rings circle {animation:none}
+@media(prefers-reduced-motion:reduce) {
+  .well-view :is(.well-banner,.well-cards,.well-tools,.well-log-chips) * {animation:none!important;transition:none!important}
+  .well-pause {display:none}
+}
