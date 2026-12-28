@@ -1,3 +1,4 @@
+import { choices, views } from './ViewChoices';
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import "./Journal.css";
@@ -21,7 +22,9 @@ const PIXEL_COLORS: Record<number, string> = {
 };
 
 export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
-  const [page,setPage]=useState(0);
+  const [pageRaw,setPage]=useState(0);
+  const pageOpts=choices(calm,"journal");
+  const page=views.journal.indexOf(pageOpts.pick(views.journal[pageRaw]));
   const [query,setQuery]=useState('');
   const [selectedTag, setSelectedTag] = useState<string>('All');
   const [writingOpen, setWritingOpen] = useState(false);
@@ -108,7 +111,7 @@ export function CalmJournalView({ calm, onUpdateCalm, toast }: Props) {
       </div>
       <nav aria-label="Journal sections">{['Gratitude','Entries','Mood','Garden'].map((label,i)=>{
         const Icon=[Heart,BookMarked,Activity,Sprout][i];
-        return <button key={label} aria-pressed={page===i} onClick={()=>{setPage(i);setWritingOpen(false)}}><span><Icon/></span>{label}</button>
+        if(!pageOpts.has(label))return null; return <button key={label} aria-pressed={page===i} onClick={()=>{setPage(i);setWritingOpen(false)}}><span><Icon/></span>{label}</button>
       })}</nav>
       <AnimatePresence>
       {writingOpen && (

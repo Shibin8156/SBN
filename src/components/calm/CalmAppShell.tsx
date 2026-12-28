@@ -1,3 +1,5 @@
+import { views, PrefContext } from './ViewChoices';
+import { Sliders, Search as FindIcon } from 'lucide-react';
 import './TodayPolish.css';
 import React, { useState } from 'react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
@@ -174,8 +176,14 @@ export function CalmAppShell({
 
   const enabled=(key:string)=>Reflect.get(calm.dashboardSections||{},key)!==false;
   const visible=(item:{key:string})=>item.key==='today'||enabled('nav-'+item.key);
+  const [query,searchPrefs]=useState('');
+  const labels:Record<string,string>={diary:'LifeCare tabs',logs:'LifeCare quick logs',tools:'LifeCare tools',shelf:'Reading shelf',ideas:'Home ideas',dose:'Medicine',urine:'Cath / Urine',want:'Want to read',lists:'Family lists',layout:'Docs layout',orbit:'Smart Day Orbit',lifecare:'My Condition · LifeCare','3d':'Grid',vehicle:'Car & Garage'};
+  const titleOf=(k:string)=>labels[k]||k[0].toUpperCase()+k.slice(1);
+  const sections=Object.keys(views).sort((a,b)=>Number(!NAV_ITEMS.some(t=>t.key===a))-Number(!NAV_ITEMS.some(t=>t.key===b))).filter(k=>[titleOf(k),k==='health'?'water gym steps sleep plate':k==='plans'?'next milestone':k==='orbit'?'voice briefing':'',...views[k].map(titleOf)].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   function switchRow(key:string,label:string){
     return <button key={key} role="switch" aria-checked={enabled(key)} onClick={()=>{
+      const group=key.split('/')[0];
+      if(views[group] && enabled(key)&&views[group].filter(k=>enabled(group+'/'+k)).length===1)return toast('Keep one view available');
       if(key==='nav-'+activeTab)navigate('today');
       onUpdateCalm(c=>({...c,dashboardSections:{...c.dashboardSections!,[key]:!enabled(key)}}));
     }}>{label}<i/></button>
@@ -325,7 +333,7 @@ export function CalmAppShell({
       </header>
 
       {/* ===== Main Content Area ===== */}
-      <main className="md:pl-[68px] pb-24 md:pb-8">
+      <PrefContext.Provider value={calm.dashboardSections||{}}><main className="md:pl-[68px] pb-24 md:pb-8">
         <div className="max-w-6xl mx-auto px-4 sm:px-7 lg:px-10 pt-5 sm:pt-7">
           <AnimatePresence mode="wait">
             <motion.div
@@ -390,7 +398,7 @@ export function CalmAppShell({
             </motion.div>
           </AnimatePresence>
         </div>
-      </main>
+      </main></PrefContext.Provider>
 
       {/* ===== Floating Bottom-Right SCOOBY, Assistant, Notes & 3D World Buttons (Desktop) ===== */}
       <div className="hidden md:flex fixed bottom-5 right-5 z-30 items-center gap-2">
@@ -758,11 +766,9 @@ export function CalmAppShell({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 p-5 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[88vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
+            className="studio w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto" onClick={e=>e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h3 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">
+              <h3 className="text-xl font-bold">
                 Settings
               </h3>
               <button
@@ -775,8 +781,26 @@ export function CalmAppShell({
               </button>
             </div>
 
+            <section className="studio-sky"><Sliders/><h2>Make it yours</h2><p>Choose your tabs. Your records stay saved.</p></section>
+            <label className="studio-find"><FindIcon size={18}/><input placeholder="Find a section or tab" value={query} onChange={e=>searchPrefs(e.target.value)}/></label>
+            <div className="prefs studio-list">
+            {!sections.length&&<p>No matching tabs. Try “Goals”.</p>}
+            {sections.map(k=>{
+              const item=NAV_ITEMS.find(t=>t.key===k);
+              const Icon=item?.icon||Sliders;
+              const total=views[k].filter(v=>enabled(k+'/'+v)).length;
+              return <details key={k+query} open={query.trim()?true:undefined}>
+                <summary><Icon size={19}/>{item?.label||titleOf(k)}<small>{total} / {views[k].length}</small></summary>
+                {item&&switchRow('nav-'+k,'Show in navigation')}
+                {views[k].map(v=>switchRow(k+'/'+v,titleOf(v)))}
+                {k==='plans'&&switchRow('planNext','Next milestone')}
+                {k==='orbit'&&switchRow('orbitVoice','Voice briefing')}
+                {k==='health'&&['water','gym','steps','sleep','plate'].map(v=>switchRow('well-'+v,'Wellness · '+titleOf(v)))}
+                <button onClick={()=>onUpdateCalm(c=>({...c,dashboardSections:{...c.dashboardSections!,...Object.fromEntries(views[k].map(v=>[k+'/'+v,true]))}}))}>Show all tabs</button>
+              </details>
+            })}</div>
             <details className="prefs">
-              <summary>Customize · Home & navigation</summary>
+              <summary>Today · Appearance & shortcuts</summary>
               <p>Hide shortcuts without deleting records. Today stays available.</p>
               {switchRow('autoSky','Automatic sky · 6 am to 6 pm daylight')}
               {!enabled('autoSky') && switchRow('daySky','Daylight instead of night')}
@@ -790,7 +814,7 @@ export function CalmAppShell({
               </details>
               <button onClick={()=>onUpdateCalm(c=>({...c,dashboardSections:undefined}))}>Show all & restore automatic sky</button>
             </details>
-            <div className="space-y-3">
+            <h3 className="font-bold">Profile & daily targets</h3><div className="space-y-3">
               <label className="block">
                 <span className="text-[11px] font-semibold text-slate-500">Display name</span>
                 <input

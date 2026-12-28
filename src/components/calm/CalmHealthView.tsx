@@ -1,3 +1,4 @@
+import {choices} from './ViewChoices';
 import React, { useMemo, useState } from 'react';
 import './HealthPolish.css';
 import { HeartArt, Lagoon } from './WellnessArt';
@@ -48,7 +49,7 @@ export function CalmHealthView({
   calm,
   lifecare,
   selectedDate,
-  mode,
+  mode:requestedMode,
   onModeChange,
   onUpdateCalm,
   onAddWaterGlass,
@@ -57,6 +58,8 @@ export function CalmHealthView({
   lifeCareContent,
   toast,
 }: Props) {
+  const options=choices(calm,'health');
+  const mode=options.pick(requestedMode);
   const [activeMealDay, setActiveMealDay] = useState('SAT');
   const [waterRipple, setWaterRipple] = useState(0);
   // New extended Health & Body Diary states
@@ -359,7 +362,7 @@ export function CalmHealthView({
 
       <div className="well-tools">
         <div className="well-modes" role="group" aria-label="Health section">
-          {(['wellness','lifecare'] as const).map(key => {
+          {(['wellness','lifecare'] as const).filter(options.has).map(key => {
             const Icon = key === 'wellness' ? Activity : HeartPulse;
             return (
               <button key={key} type="button" aria-pressed={key === mode} onClick={() => {
@@ -400,7 +403,7 @@ export function CalmHealthView({
           onAnimationComplete={() => { if (pendingJump.current) scrollToCard(pendingJump.current); }}
         >
           {/* 1. WATER BOTTLE CARD */}
-          <CalmCard id="well-water">
+          {Reflect.get(calm.dashboardSections||{},'well-water')!==false && <CalmCard id="well-water">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
@@ -553,10 +556,10 @@ export function CalmHealthView({
                 Last glass {calm.lastWaterTime} · Undo changes only the wellness count.
               </p>
             </div>
-          </CalmCard>
+          </CalmCard>}
 
           {/* 2. GYM + INTERACTIVE SVG HUMAN BODY MAP */}
-          <CalmCard id="well-gym">
+          {Reflect.get(calm.dashboardSections||{},'well-gym')!==false && <CalmCard id="well-gym">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
@@ -619,10 +622,10 @@ export function CalmHealthView({
               {/* Interactive SVG Muscle Body Map */}
               <ExerciseMap counts={muscleCounts} />
             </div>
-          </CalmCard>
+          </CalmCard>}
 
           {/* 3. STEPS + LIGHTHOUSE TRAIL */}
-          <CalmCard id="well-steps">
+          {Reflect.get(calm.dashboardSections||{},'well-steps')!==false && <CalmCard id="well-steps">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
                 <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
@@ -715,10 +718,10 @@ export function CalmHealthView({
                 </div>
               ))}
             </div>
-          </CalmCard>
+          </CalmCard>}
 
           {/* 4. SLEEP ARC + NIGHT SKY CONSTELLATION */}
-          <CalmCard id="well-sleep">
+          {Reflect.get(calm.dashboardSections||{},'well-sleep')!==false && <CalmCard id="well-sleep">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
@@ -838,11 +841,11 @@ export function CalmHealthView({
                 })}
               </svg>
             </div>
-          </CalmCard>
+          </CalmCard>}
 
           {/* 5. TODAY'S PLATE + MEALS & GROCERIES */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <CalmCard id="well-plate">
+            {Reflect.get(calm.dashboardSections||{},'well-plate')!==false && <CalmCard id="well-plate">
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
@@ -893,7 +896,7 @@ export function CalmHealthView({
                   ))}
                 </div>
               </div>
-            </CalmCard>
+            </CalmCard>}
 
             <CalmCard>
               <div className="flex items-center justify-between mb-3">

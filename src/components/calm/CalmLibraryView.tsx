@@ -1,3 +1,4 @@
+import { choices, views } from './ViewChoices';
 import './Reading.css';
 import { Library, NotebookPen, ChevronLeft, ChevronRight, ExternalLink, Bookmark, BookOpenText, Search } from 'lucide-react';
 import { rows, uid, upsertRow } from '../../lib/store';
@@ -23,7 +24,9 @@ interface Props {
 }
 
 export function CalmLibraryView({ lifecare, patch, calm, onUpdateCalm, toast }: Props) {
-  const [shelfFilter, setShelfFilter] = useState<'all' | 'read' | 'reading' | 'want'>('all');
+  const [shelfFilterRaw, setShelfFilter] = useState<'all' | 'read' | 'reading' | 'want'>('all');
+  const shelfFilterOpts=choices(calm,"shelf");
+  const shelfFilter=shelfFilterOpts.pick(shelfFilterRaw);
   const [cardIdx, setCardIdx] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [finishBurst, setFinishBurst] = useState(0);
@@ -92,7 +95,9 @@ export function CalmLibraryView({ lifecare, patch, calm, onUpdateCalm, toast }: 
 
   // Seeded 12-week heatmap intensity
   const journal=rows(lifecare,'bible').slice().sort((a,b)=>b.created.localeCompare(a.created));
-  const [tab,setTab]=useState('Bible');
+  const [tabRaw,setTab]=useState('Bible');
+  const tabOpts=choices(calm,"reading");
+  const tab=tabOpts.pick(tabRaw);
   const [ref,setRef]=useState(()=>journal[0]?.passage||readings[0][0]);
   const [draft,setDraft]=useState(ref);
   const [note,setNote]=useState('');
@@ -137,7 +142,7 @@ export function CalmLibraryView({ lifecare, patch, calm, onUpdateCalm, toast }: 
       <button onClick={()=>{setTab('Bible');requestAnimationFrame(()=>document.getElementById('passage')?.scrollIntoView({block:'start'}))}}><BookOpen/>Read</button>
       <button onClick={write}><NotebookPen/>Reflect</button></div>
     </section>
-    <nav aria-label="Reading sections">{([['Bible',BookOpen],['Journal',NotebookPen],['Books',Library],['Practice',RotateCw],['Watchlist',Film]] as const).map(([label,Icon])=><button key={label} aria-pressed={tab===label} onClick={()=>setTab(label)}><Icon/>{label}</button>)}</nav>
+    <nav aria-label="Reading sections">{([['Bible',BookOpen],['Journal',NotebookPen],['Books',Library],['Practice',RotateCw],['Watchlist',Film]] as const).filter(([k])=>tabOpts.has(k)).map(([label,Icon])=><button key={label} aria-pressed={tab===label} onClick={()=>setTab(label)}><Icon/>{label}</button>)}</nav>
     <div className="read-page space-y-4" key={tab}>
     {tab==='Bible' && <>
       <article className="leaf" id="passage">
@@ -267,7 +272,7 @@ export function CalmLibraryView({ lifecare, patch, calm, onUpdateCalm, toast }: 
             Your shelf
           </h2>
           <div className="flex gap-1.5">
-            {(['all', 'read', 'reading', 'want'] as const).map((f) => (
+            {(['all', 'read', 'reading', 'want'] as const).filter(shelfFilterOpts.has).map((f) => (
               <button
                 key={f}
                 type="button"

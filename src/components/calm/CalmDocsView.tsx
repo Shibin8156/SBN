@@ -1,3 +1,4 @@
+import { choices, views } from './ViewChoices';
 import './Documents.css';
 import art from '../../assets/images/docs_vault_hero_1797851170696.jpg';
 import { Files, CalendarClock, CalendarX2, FolderOpen, X, ChevronDown, FileJson, Printer, Table2 } from 'lucide-react';
@@ -62,7 +63,9 @@ export function CalmDocsView({
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [activeFolder, setActiveFolder] = useState<string>('All');
-  const [viewMode, setViewMode] = useState<'3d' | 'list'>('3d');
+  const [viewModeRaw, setViewMode] = useState<'3d' | 'list'>('3d');
+  const viewModeOpts=choices(calm,"layout");
+  const viewMode=viewModeOpts.pick(viewModeRaw);
   const [unlockedIds, setUnlockedIds] = useState<Record<string, boolean>>({});
   const [showAdd, setShowAdd] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -93,7 +96,9 @@ export function CalmDocsView({
     () => computeDocsSummary(docs, Math.max(0, folderSummaries.length - 1)),
     [docs, folderSummaries.length]
   );
-  const [scope,setScope]=useState('All');
+  const [scopeRaw,setScope]=useState('All');
+  const scopeOpts=choices(calm,"docs");
+  const scope=scopeOpts.pick(scopeRaw);
   const [order,setOrder]=useState('Default');
   const [foldersOpen,setFoldersOpen]=useState(false);
   function clearFilters(){
@@ -394,7 +399,7 @@ export function CalmDocsView({
       </AnimatePresence>
 
       <nav aria-label="Document filters" className="folio-scopes">
-        {([['All',Files,docs.length],['Due soon',CalendarClock,summary.expiringSoon-summary.expired],['Expired',CalendarX2,summary.expired],['Locked',Lock,docs.filter(d=>d.locked).length]] as const).map(([name,Icon,count])=>
+        {([['All',Files,docs.length],['Due soon',CalendarClock,summary.expiringSoon-summary.expired],['Expired',CalendarX2,summary.expired],['Locked',Lock,docs.filter(d=>d.locked).length]] as const).filter(([k])=>scopeOpts.has(k)).map(([name,Icon,count])=>
           <button key={name} aria-pressed={scope===name} onClick={()=>{clearFilters();setScope(name)}}><Icon/><b>{count}</b><span>{name}</span></button>)}
       </nav>
       {foldersOpen && <div className="folio-drawer">
@@ -451,7 +456,7 @@ export function CalmDocsView({
               { key: '3d', label: 'Grid', Icon: LayoutGrid },
               { key: 'list', label: 'List', Icon: List },
             ] as const
-          ).map(({ key, label, Icon }) => {
+          ).filter(t=>viewModeOpts.has(t.key)).map(({ key, label, Icon }) => {
             const active = viewMode === key;
             return (
               <button

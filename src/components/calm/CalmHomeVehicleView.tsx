@@ -1,3 +1,4 @@
+import { choices, views } from './ViewChoices';
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -50,10 +51,14 @@ export function CalmHomeVehicleView({
   calm: CalmLifeState;
   onChange: (updater: (prev: CalmLifeState) => CalmLifeState) => void;
 }) {
-  const [subTab, setSubTab] = useState<'home' | 'vehicle'>('home');
+  const [subTabRaw, setSubTab] = useState<'home' | 'vehicle'>('home');
+  const subTabOpts=choices(calm,"home");
+  const subTab=subTabOpts.pick(subTabRaw);
   const [expanded, setExpanded] = useState(false);
   const [direction, setDirection] = useState(1);
-  const [ideaFilter, setIdeaFilter] = useState<'all' | 'idea' | 'purchase'>('all');
+  const [ideaFilterRaw, setIdeaFilter] = useState<'all' | 'idea' | 'purchase'>('all');
+  const ideaFilterOpts=choices(calm,"ideas");
+  const ideaFilter=ideaFilterOpts.pick(ideaFilterRaw);
   const [confettiId, setConfettiId] = useState<{ id: string; tick: number } | null>(null);
   const [garagePulse, setGaragePulse] = useState(0);
 
@@ -287,7 +292,7 @@ export function CalmHomeVehicleView({
             {([
               { key: 'home', label: 'Home', icon: Home, activeBg: 'bg-gradient-to-r from-emerald-600 to-teal-600' },
               { key: 'vehicle', label: 'Car & Garage', icon: Car, activeBg: 'bg-gradient-to-r from-blue-600 to-indigo-600' },
-            ] as const).map(({ key, label, icon: Icon, activeBg }) => {
+            ] as const).filter(t=>subTabOpts.has(t.key)).map(({ key, label, icon: Icon, activeBg }) => {
               const active = subTab === key;
               return (
                 <button
@@ -529,7 +534,7 @@ export function CalmHomeVehicleView({
                 </div>
 
                 <div className="inline-flex items-center p-1 rounded-full bg-slate-100 dark:bg-slate-800">
-                  {(['all', 'idea', 'purchase'] as const).map((k) => {
+                  {(['all', 'idea', 'purchase'] as const).filter(ideaFilterOpts.has).map((k) => {
                     const active = ideaFilter === k;
                     return (
                       <button

@@ -1,3 +1,5 @@
+import {useContext} from 'react';
+import {PrefContext} from './ViewChoices';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
@@ -59,6 +61,8 @@ export function DiaryPanel(props: Props) {
   const [now, setNow] = useState(nowInKolkata);
   const [logging, setLogging] = useState(false);
   const reduce = useReducedMotion();
+  const prefs=useContext(PrefContext);
+  const allowed=(key:string)=>Reflect.get(prefs,key)!==false;
   const home = route === 'home';
   const isToday = selectedDate === now.date;
   const activeTab = ['bladder-reports','patterns','diary-history'].includes(route) ? 'report'
@@ -113,7 +117,7 @@ export function DiaryPanel(props: Props) {
             <span>{isToday ? 'Today' : formatDateWithYear(selectedDate)}</span>
           </div>
           <div className="diary-actions">
-            {entries.map(({kind,label,Icon,color}) => (
+            {entries.filter(t=>allowed("logs/"+t.kind)).map(({kind,label,Icon,color}) => (
               <button key={kind} type="button" style={tint(color)} aria-label={`Log ${label}`}
                 onClick={() => kind === 'sediment' ? onNavigate('health-charts') : onLog(kind)}>
                 <span><Icon /><i><Plus size={11} strokeWidth={3} /></i></span>
@@ -124,7 +128,7 @@ export function DiaryPanel(props: Props) {
         </section>
       )}
       <nav className="diary-tabs" aria-label="LifeCare navigation">
-        {tabs.map(({key,label,Icon}) => (
+        {tabs.filter(t=>allowed("diary/"+t.key)).map(({key,label,Icon}) => (
           <button key={key} type="button" onClick={() => onNavigate(key)}
             aria-current={activeTab === key ? 'page' : undefined}>
             {activeTab === key && <motion.span layoutId={reduce ? undefined : 'diary-tab'}
@@ -139,6 +143,8 @@ export function DiaryPanel(props: Props) {
 }
 
 function DiaryOverview({ selectedDate, store, onNavigate, onLog, now }: Props & { now: ReturnType<typeof nowInKolkata> }) {
+  const prefs=useContext(PrefContext);
+  const allowed=(key:string)=>Reflect.get(prefs,key)!==false;
   const isToday = selectedDate === now.date;
   const caths = useMemo(() => getSortedCatheterisations(store), [store]);
   const stats = useMemo(() => getDayStats(store,selectedDate,caths), [store,selectedDate,caths]);
@@ -194,7 +200,7 @@ function DiaryOverview({ selectedDate, store, onNavigate, onLog, now }: Props & 
       <DisclaimerBanner compact />
       <div className="diary-caption"><h2>Diary tools</h2></div>
       <div className="diary-tools">
-        {tools.map(({route,title,color,Icon}) => (
+        {tools.filter(t=>allowed("tools/"+t.route)).map(({route,title,color,Icon}) => (
           <button key={route} type="button" onClick={() => onNavigate(route)} style={tint(color)}>
             <span><Icon size={18}/></span>{title}<ChevronRight size={16}/>
           </button>

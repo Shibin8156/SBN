@@ -1,3 +1,4 @@
+import { choices, views } from './ViewChoices';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Download, Feather, Lightbulb, ShoppingBag, Bell, Layers, PenLine, Sparkles,
@@ -49,7 +50,9 @@ export function CalmNotesVaultView({
   onChange: (updater: (prev: CalmLifeState) => CalmLifeState) => void;
 }) {
   const notes = calm.notesVault || [];
-  const [group,setGroup] = useState('All');
+  const [groupRaw,setGroup] = useState('All');
+  const groupOpts=choices(calm,"notes");
+  const group=groupOpts.pick(groupRaw);
   const [language,setLanguage] = useState('en-IN');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('All');
@@ -326,7 +329,7 @@ export function CalmNotesVaultView({
       <div className="ink-tabs">
         {['All','Pinned','Dates','Locked'].map((label,i)=>{
           const Icon=[Layers,Pin,Bell,Lock][i];
-          return <button key={label} aria-pressed={group===label} onClick={()=>setGroup(label)}><Icon/>{label}</button>
+          if(!groupOpts.has(label))return null; return <button key={label} aria-pressed={group===label} onClick={()=>setGroup(label)}><Icon/>{label}</button>
         })}
       </div>
       <CalmCard className="space-y-3">

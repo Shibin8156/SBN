@@ -1,3 +1,4 @@
+import { choices, views } from './ViewChoices';
 import './Family.css';
 import { House, ListChecks, Sprout, ContactRound, ShoppingBasket, UserRoundPlus, ChevronRight } from 'lucide-react';
 import React, { useState } from 'react';
@@ -13,7 +14,9 @@ interface Props {
 }
 
 export function CalmFamilyView({ calm, onUpdateCalm, toast }: Props) {
-  const [sharedTab, setSharedTab] = useState<'chores' | 'groceries'>('chores');
+  const [sharedTabRaw, setSharedTab] = useState<'chores' | 'groceries'>('chores');
+  const sharedTabOpts=choices(calm,"lists");
+  const sharedTab=sharedTabOpts.pick(sharedTabRaw);
   const [newShared, setNewShared] = useState('');
   const [wheelAngle, setWheelAngle] = useState(0);
   const [wheelWinner, setWheelWinner] = useState<string | null>(null);
@@ -120,7 +123,9 @@ export function CalmFamilyView({ calm, onUpdateCalm, toast }: Props) {
   const maxHelped = Math.max(5, ...calm.familyMembers.map((m) => m.helpedCount));
   const wheelColors = ['#3b82f6', '#ec4899', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4'];
 
-  const [view,setView]=useState('Home');
+  const [viewRaw,setView]=useState('Home');
+  const viewOpts=choices(calm,"family");
+  const view=viewOpts.pick(viewRaw);
   const [search,setSearch]=useState('');
   const nextBirthday=[...calm.birthdays].sort((a,b)=>a.daysAway-b.daysAway)[0];
   const remaining=(kind:typeof sharedTab)=>calm.sharedList.filter(i=>i.listType===kind&&!i.done).length;
@@ -158,7 +163,7 @@ export function CalmFamilyView({ calm, onUpdateCalm, toast }: Props) {
       <button onClick={()=>{setView('People');setSearch('');setShowAddProfile(true);requestAnimationFrame(()=>document.getElementById('kin-name')?.focus())}}><UserRoundPlus/>Add profile</button>
       <button onClick={()=>{setSearch('');setView('People')}}><Phone/>Contacts</button></div>
     </section>
-    <nav aria-label="Family sections">{([['Home',House],['Lists',ListChecks],['Birthdays',Cake],['Care',Sprout],['People',ContactRound]] as const).map(([name,Icon])=><button key={name} aria-pressed={view===name} onClick={()=>setView(name)}><Icon/>{name}</button>)}</nav>
+    <nav aria-label="Family sections">{([['Home',House],['Lists',ListChecks],['Birthdays',Cake],['Care',Sprout],['People',ContactRound]] as const).filter(([k])=>viewOpts.has(k)).map(([name,Icon])=><button key={name} aria-pressed={view===name} onClick={()=>setView(name)}><Icon/>{name}</button>)}</nav>
     <div key={view} className="kin-body space-y-4">
     {view==='Home' && <>
       <div className="kin-quick">
@@ -286,7 +291,7 @@ export function CalmFamilyView({ calm, onUpdateCalm, toast }: Props) {
               Shared lists
             </h2>
             <div className="flex p-0.5 rounded-full bg-slate-100 dark:bg-slate-800">
-              {(['chores', 'groceries'] as const).map((t) => (
+              {(['chores', 'groceries'] as const).filter(t=>sharedTabOpts.has(t)).map((t) => (
                 <button
                   key={t}
                   type="button"

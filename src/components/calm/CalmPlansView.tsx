@@ -1,3 +1,5 @@
+import { Route, ChevronRight, Sparkle } from 'lucide-react';
+import { choices, views } from './ViewChoices';
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import "./Plans.css";
@@ -13,7 +15,9 @@ interface Props {
 }
 
 export function CalmPlansView({ calm, onUpdateCalm, toast }: Props) {
-  const [subTab, setSubTab] = useState<'goals' | 'routine' | 'trips' | 'review'>('goals');
+  const [subTabRaw, setSubTab] = useState<'goals' | 'routine' | 'trips' | 'review'>('goals');
+  const subTabOpts=choices(calm,"plans");
+  const subTab=subTabOpts.pick(subTabRaw);
   const [activeGoalId, setActiveGoalId] = useState(calm.goals[0]?.id ?? '');
   const [newGoalTitle, setNewGoalTitle] = useState('');
   const [msBurst, setMsBurst] = useState(0);
@@ -124,11 +128,12 @@ export function CalmPlansView({ calm, onUpdateCalm, toast }: Props) {
   const [tripForm,setTripForm] = useState(false);
   const steps = calm.goals.flatMap(g=>g.milestones);
   const tabs = [
-    {key:'goals',icon:Flag,label:'Goals',title:'Your next peak',detail:steps.filter(m=>m.done).length+' of '+steps.length+' milestones',pct:overallPct},
+    {key:'goals',icon:Flag,label:'Goals',title:'Your next peak',detail:steps.filter(m=>m.done).length+' of '+steps.length+' milestones',pct:Math.round(100*steps.filter(m=>m.done).length/Math.max(1,steps.length))},
     {key:'routine',icon:Clock,label:'Routine',title:'Daily rhythm',detail:routineDoneCount+' of '+routines.length+' blocks done',pct:routinePct},
     {key:'trips',icon:Plane,label:'Trips',title:'On the horizon',detail:calm.trips.length+' saved trips'},
     {key:'review',icon:ChartNoAxesCombined,label:'Review',title:'Week in view',detail:calm.weekFocusCounts.reduce((a,b)=>a+b,0)+' focus sessions'}
   ] as const;
+  const nextGoal=calm.goals.find(g=>g.milestones.some(m=>!m.done));
   const current=tabs.find(t=>t.key===subTab)!;
   return (
     <div className="summit space-y-4 pb-10" data-page={subTab}>
@@ -139,6 +144,7 @@ export function CalmPlansView({ calm, onUpdateCalm, toast }: Props) {
             <path id="pine" d="M0 0l-5 13h3l-6 10h4l-7 12h22L4 23h4L2 13h3Z"/>
           </defs>
           <path fill="url(#peakSky)" d="M0 0H440V240H0Z"/>
+          <g className="summit-stars" fill="#fff">{Array.from({length:22},(_,i)=><circle key={i} cx={i*73%440} cy={i*31%98} r={i%3*.65+.5}/>)}</g>
           <circle cx="333" cy="106" r="64" fill="#fff2a423"/><circle cx="333" cy="106" r="47" fill="#fff2a443"/><circle cx="333" cy="106" r="34" fill="#fff2b0"/>
           <path fill="#c26786" d="M0 160L135 87 224 153 289 90 350 149 440 76V240H0"/>
           <path fill="#73508e" d="M0 185L190 145 257 111 313 155 381 76 440 127V240H0"/>
@@ -158,8 +164,12 @@ export function CalmPlansView({ calm, onUpdateCalm, toast }: Props) {
           {'pct' in current && <div className="peak-track"><i style={{width:current.pct+'%'}}/><strong>{current.pct}%</strong></div>}
         </div>
       </div>
-      <nav aria-label="Plan sections">{tabs.map(t=><button key={t.key} aria-pressed={subTab===t.key} onClick={()=>setSubTab(t.key)}><span><t.icon/></span>{t.label}</button>)}</nav>
+      <nav aria-label="Plan sections">{tabs.filter(t=>subTabOpts.has(t.key)).map(t=><button key={t.key} aria-pressed={subTab===t.key} onClick={()=>setSubTab(t.key)}><span><t.icon/></span>{t.label}</button>)}</nav>
 
+      {subTab==='goals'&&nextGoal&&Reflect.get(calm.dashboardSections||{},'planNext')!==false&&
+      <button className="route-next" onClick={()=>{setActiveGoalId(nextGoal.id);requestAnimationFrame(()=>document.getElementById('goal-detail')?.scrollIntoView({block:'center'}))}}>
+        <Route/><span><small>NEXT MILESTONE · {nextGoal.title}</small>{nextGoal.milestones.find(m=>!m.done)?.title}</span><ChevronRight/>
+      </button>}
       <AnimatePresence mode="wait">
       {subTab === 'goals' && (
         <motion.div
@@ -221,7 +231,7 @@ export function CalmPlansView({ calm, onUpdateCalm, toast }: Props) {
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <div>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white">{activeGoal.title}</h3>
+                    <h3 id="goal-detail" className="text-base font-bold text-slate-900 dark:text-white">{activeGoal.title}</h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {goalPct(activeGoal)}% complete · {activeGoal.category}
                     </p>

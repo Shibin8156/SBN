@@ -1,3 +1,4 @@
+import { choices, views } from './ViewChoices';
 import React, { useState } from 'react';
 import { nowInKolkata } from '../../lib/calculations';
 import { ChartPie, ArrowDownLeft, ArrowUpRight as Out, Coins } from 'lucide-react';
@@ -140,7 +141,9 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
   const totalSaved = calm.jars.reduce((s, j) => s + j.saved, 0);
   const totalTarget = calm.jars.reduce((s, j) => s + j.target, 0);
   const goalPct = Math.round((totalSaved / Math.max(1, totalTarget)) * 100);
-  const [page,show] = useState('Overview');
+  const [pageRaw,show] = useState('Overview');
+  const pageOpts=choices(calm,"money");
+  const page=pageOpts.pick(pageRaw);
   const {date: today} = nowInKolkata();
   const spentToday = calm.receipts.filter(r=>r.date===today).reduce((sum,r)=>sum+r.amount,0);
   const tabs = [['Overview',ChartPie],['Expenses',Receipt],['Bills',CalendarDays],['Savings',PiggyBank],['Credit',CreditCard]] as const;
@@ -227,7 +230,7 @@ export function CalmMoneyView({ calm, onUpdateCalm, toast }: Props) {
         </div>
       </section>
       <nav aria-label="Money sections" className="cash-tabs">
-        {tabs.map(([name,Icon])=><button key={name} aria-pressed={page===name} onClick={()=>show(name)}><Icon/>{name}</button>)}
+        {tabs.filter(([k])=>pageOpts.has(k)).map(([name,Icon])=><button key={name} aria-pressed={page===name} onClick={()=>show(name)}><Icon/>{name}</button>)}
       </nav>
       <div key={page} className="cash-panel space-y-5">
       {page==='Overview' && <>

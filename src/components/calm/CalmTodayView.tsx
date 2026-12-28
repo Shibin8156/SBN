@@ -1,3 +1,4 @@
+import { choices, views } from './ViewChoices';
 import { speakScoobyText, stopSpeaking } from '../../lib/scoobySpeech';
 import { AudioLines, Clock3, ChartColumn, CalendarDays } from 'lucide-react';
 import { Meadow } from './Meadow';
@@ -104,7 +105,9 @@ export function CalmTodayView({
   const greeting=clock.getHours()<12?'Good morning':clock.getHours()<18?'Good afternoon':'Good evening';
   const hm=clock.toTimeString().slice(0,5);
   const trip=calm.trips.filter(t=>t.date>=todayIso).sort((a,b)=>a.date.localeCompare(b.date))[0];
-  const [panel,setPanel]=useState('Plan');
+  const [panelRaw,setPanel]=useState('Plan');
+  const panelOpts=choices(calm,"orbit");
+  const panel=panelOpts.pick(panelRaw);
   const [talk,setTalk]=useState(false);
   const [ml,setMl]=useState(false);
   const [editing,edit]=useState('');
@@ -385,12 +388,12 @@ export function CalmTodayView({
                 <span>{expanded?'Close ↑':'Schedule · '+agenda.length+' ↓'}</span>
               </button>
               <aside className="orbit-tools">
-                <button onClick={speak}><AudioLines size={17}/>{talk?'Stop':'Scooby'}</button>
-                <button aria-label="Change voice language" onClick={()=>setMl(!ml)}>{ml?'മല':'EN'}</button>
-                <button onClick={()=>{setPanel('Review');setExpanded(true)}}>Score {completion.pct}%</button>
+                {enabled('orbitVoice')&&<><button onClick={speak}><AudioLines size={17}/>{talk?'Stop':'Scooby'}</button>
+                <button aria-label="Change voice language" onClick={()=>setMl(!ml)}>{ml?'മല':'EN'}</button></>}
+                {panelOpts.has("Review")&&<button onClick={()=>{setPanel('Review');setExpanded(true)}}>Score {completion.pct}%</button>}
               </aside>
               {expanded && <div className="orbit-panel">
-                <nav>{['Plan','Review','Week'].map((p,i)=><button key={p} aria-pressed={panel===p} onClick={()=>setPanel(p)}>{[<CalendarDays/>,<Moon/>,<ChartColumn/>][i]}{p}</button>)}</nav>
+                <nav>{['Plan','Review','Week'].map((p,i)=>panelOpts.has(p)&&<button key={p} aria-pressed={panel===p} onClick={()=>setPanel(p)}>{[<CalendarDays/>,<Moon/>,<ChartColumn/>][i]}{p}</button>)}</nav>
                 {panel==='Week'?<article><h4>Habit check-ins · last 7 days</h4>
                   <figure>{week.map((n,i)=><div key={i}>{n}<i style={{height:4+70*n/Math.max(1,calm.habits.length)}}/>{i===6?'Today':'−'+(6-i)}</div>)}</figure>
                   <p>{week.reduce((a,b)=>a+b,0)} check-ins across {week.filter(Boolean).length} active days</p>

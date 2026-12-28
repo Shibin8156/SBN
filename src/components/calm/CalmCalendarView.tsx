@@ -1,3 +1,4 @@
+import { choices, views } from './ViewChoices';
 import React, { useMemo, useRef, useState } from 'react';
 import './CalendarPolish.css';
 import { CalendarArtwork } from './CalendarArtwork';
@@ -77,7 +78,9 @@ const HEAT_CLASSES: Record<0 | 1 | 2 | 3, string> = {
 export function CalmCalendarView({ calm, onUpdateCalm, toast }: Props) {
   const reduce = useReducedMotion();
   const todayIso = useMemo(() => toLocalIso(new Date()), []);
-  const [viewMode, setViewMode] = useState<'month' | 'week' | 'today'>('month');
+  const [viewModeRaw, setViewMode] = useState<'month' | 'week' | 'today'>('month');
+  const viewModeOpts=choices(calm,"calendar");
+  const viewMode=viewModeOpts.pick(viewModeRaw);
   const [monthOffset, setMonthOffset] = useState(0);
   const [direction, setDirection] = useState(1);
   const [selectedDay, setSelectedDay] = useState(todayIso);
@@ -297,7 +300,7 @@ export function CalmCalendarView({ calm, onUpdateCalm, toast }: Props) {
         </div>
         <div className="agenda-modes">
           <div role="group" aria-label="Calendar view mode" className="agenda-switch">
-            {(['month','week','today'] as const).map(mode => {
+            {(['month','week','today'] as const).filter(mode=>viewModeOpts.has(mode)).map(mode => {
               const Icon = mode === 'month' ? CalendarDays : mode === 'week' ? Columns3 : ListChecks;
               const active = mode === viewMode;
               return (
