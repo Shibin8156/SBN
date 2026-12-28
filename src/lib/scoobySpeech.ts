@@ -1,5 +1,16 @@
 import type { ScoobyLangPref, ScoobyResolvedLang } from './scoobyEngine';
 
+export type ScoobyVoiceName = 'Zephyr' | 'Kore' | 'Puck' | 'Charon' | 'Aoede';
+export type ScoobyHumanTone = 'warm' | 'calm' | 'upbeat' | 'empathetic' | 'briefing';
+
+export const SCOOBY_HUMAN_VOICES: Array<{ id: ScoobyVoiceName; label: string; style: string }> = [
+  { id: 'Zephyr', label: 'Zephyr', style: 'Warm & calm' },
+  { id: 'Charon', label: 'Charon', style: 'Jarvis crisp' },
+  { id: 'Aoede', label: 'Aoede', style: 'Natural & expressive' },
+  { id: 'Kore', label: 'Kore', style: 'Clear & friendly' },
+  { id: 'Puck', label: 'Puck', style: 'Bright & upbeat' },
+];
+
 /** Minimal structural interface for browser Web Speech API (zero external deps, 100% free). */
 export interface SpeechRecognitionResultLike {
   readonly isFinal: boolean;
@@ -209,6 +220,156 @@ export interface VoiceReply {
   text: string;
   lang: ScoobyResolvedLang;
   english?: string;
+  voice?: ScoobyVoiceName;
+  tone?: ScoobyHumanTone;
+}
+
+// Shared unlocked HTMLAudioElement for crisp AI human voice playback on mobile & desktop.
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+let sharedAudio: HTMLAudioElement | null = null;
+let activeAudioUrl: string | null = null;
+let activeTtsAbort: AbortController | null = null;
+let audioTurnId = 0;
+
+function ensureAudioElement(): HTMLAudioElement | null {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  if (!sharedAudio) {
+    sharedAudio = new Audio();
+    sharedAudio.preload = 'auto';
+  }
+  return sharedAudio;
+}
+
+export function unlockHumanAudio() {
+  const el = ensureAudioElement();
+  if (!el || (!el.paused && el.src && !el.src.startsWith('data:'))) return;
+  try {
+    el.muted = true;
+    el.src = SILENT_WAV_DATA_URI;
+    const p = el.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        el.pause();
+        el.muted = false;
+      }).catch(() => {
+        el.muted = false;
+      });
+    } else {
+      el.muted = false;
+    }
+  } catch {
+    el.muted = false;
+  }
+}
+
+export function stopHumanAudio() {
+  audioTurnId++;
+  if (activeTtsAbort) {
+    try { activeTtsAbort.abort(); } catch { /* ignore */ }
+    activeTtsAbort = null;
+  }
+  if (sharedAudio) {
+    sharedAudio.onended = null;
+    sharedAudio.onerror = null;
+    try { sharedAudio.pause(); } catch { /* ignore */ }
+    try { sharedAudio.currentTime = 0; } catch { /* ignore */ }
+  }
+  if (activeAudioUrl) {
+    try { URL.revokeObjectURL(activeAudioUrl); } catch { /* ignore */ }
+    activeAudioUrl = null;
+  }
+}
+
+export function stopAllScoobyAudio() {
+  stopHumanAudio();
+  stopSpeaking();
+}
+
+function base64ToBlob(base64: string, mimeType: string): Blob {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mimeType || 'audio/wav' });
+}
+
+export async function speakHumanScoobyText(
+  reply: VoiceReply,
+  callbacks: {
+    onPlaying?: () => void;
+    onFallback: () => void;
+    onEnd: () => void;
+    onError: (reason: string) => void;
+  }
+): Promise<void> {
+  stopAllScoobyAudio();
+  const turn = audioTurnId;
+  const controller = new AbortController();
+  activeTtsAbort = controller;
+  const timeoutId = window.setTimeout(() => controller.abort(), 14000);
+
+  try {
+    const res = await fetch('/api/scooby/speak', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        text: reply.text,
+        lang: reply.lang,
+        voice: reply.voice || 'Zephyr',
+        tone: reply.tone || 'warm',
+      }),
+    });
+    window.clearTimeout(timeoutId);
+    if (turn !== audioTurnId) return;
+    if (!res.ok) throw new Error('tts-http-' + res.status);
+    const data = (await res.json()) as { audioBase64?: string; mimeType?: string };
+    if (turn !== audioTurnId) return;
+    if (!data?.audioBase64) throw new Error('tts-empty');
+
+    const el = ensureAudioElement();
+    if (!el) throw new Error('no-audio-el');
+    const blob = base64ToBlob(data.audioBase64, data.mimeType || 'audio/wav');
+    const url = URL.createObjectURL(blob);
+    activeAudioUrl = url;
+    el.muted = false;
+    el.volume = 1;
+    el.src = url;
+    el.onended = () => {
+      if (turn !== audioTurnId) return;
+      if (activeAudioUrl === url) {
+        URL.revokeObjectURL(url);
+        activeAudioUrl = null;
+      }
+      callbacks.onEnd();
+    };
+    el.onerror = () => {
+      if (turn !== audioTurnId) return;
+      stopHumanAudio();
+      callbacks.onFallback();
+      speakScoobyText(reply, {
+        onFallback: callbacks.onFallback,
+        onEnd: callbacks.onEnd,
+        onError: callbacks.onError,
+      });
+    };
+    callbacks.onPlaying?.();
+    await el.play();
+  } catch (err: unknown) {
+    window.clearTimeout(timeoutId);
+    if (turn !== audioTurnId) return;
+    const isAbort = err instanceof DOMException && err.name === 'AbortError';
+    if (isAbort && !activeTtsAbort) return;
+    stopHumanAudio();
+    callbacks.onFallback();
+    speakScoobyText(reply, {
+      onFallback: callbacks.onFallback,
+      onEnd: callbacks.onEnd,
+      onError: callbacks.onError,
+    });
+  }
 }
 
 function chunksForSpeech(text: string) {
