@@ -1,3 +1,5 @@
+import { speakScoobyText, stopSpeaking } from '../../lib/scoobySpeech';
+import { AudioLines, Clock3, ChartColumn, CalendarDays } from 'lucide-react';
 import { Meadow } from './Meadow';
 import { MetricArt } from './MetricArt';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -20,7 +22,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Star,
-  ListChecks, MapPin, CalendarDays, ChartPie, VolumeX, Flower2, Box, ArrowUpRight, X,
+  Sun,
   Timer,
   Volume2,
   Wallet,
@@ -29,174 +31,6 @@ import {
 import type { CalmDayBlock, CalmLifeState, CalmTabKey, DashboardSectionKey, MoodLevel } from '../../lib/calmLifeTypes';
 import { computeDashboardCompletion } from '../../lib/calmTools';
 import { AnimatedNumber, CalmCard, ConfettiBurst, ProgressRing, formatHourLabel } from './CalmPrimitives';
-import { LakeScene } from './LakeScene';
-import { MetricArt } from './MetricArt';
-import './LifeToday.css';
-
-function jumpTo(id: string) {
-  const target = document.getElementById(id);
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  target?.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'start' });
-  target?.querySelector('button')?.focus({ preventScroll: true });
-}
-
-function Breeze({ toast }: Pick<Props, 'toast'>) {
-  const audio = React.useRef<AudioContext | null>(null);
-  const [playing, setPlaying] = useState(false);
-  useEffect(() => () => { void audio.current?.close(); }, []);
-
-  const toggleBreeze = async () => {
-    if (audio.current) {
-      void audio.current.close();
-      audio.current = null;
-      setPlaying(false);
-      return;
-    }
-    try {
-      const context = new AudioContext();
-      audio.current = context;
-      await context.resume();
-      if (audio.current !== context) return;
-      // Filter white noise to create a gentle wind, without any audio downloads.
-      const buffer = context.createBuffer(1, context.sampleRate * 6, context.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < data.length; i++) {
-        data[i] = (Math.random() - 0.5) * (0.65 + 0.25 * Math.sin(i * Math.PI * 2 / data.length));
-      }
-      const wind = context.createBufferSource();
-      wind.buffer = buffer;
-      wind.loop = true;
-      const filter = context.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 580;
-      const gain = context.createGain();
-      gain.gain.setValueAtTime(0, context.currentTime);
-      gain.gain.linearRampToValueAtTime(0.3, context.currentTime + 1);
-      wind.connect(filter).connect(gain).connect(context.destination);
-      wind.start();
-      setPlaying(true);
-    } catch {
-      void audio.current?.close();
-      audio.current = null;
-      toast('Ambient sound is unavailable in this browser.');
-    }
-  };
-
-  return (
-    <button type="button" onClick={toggleBreeze} aria-label="Ambient sound" aria-pressed={playing}
-      title={playing ? 'Mute breeze' : 'Play a gentle breeze'}>
-      {playing ? <Volume2 /> : <VolumeX />}
-    </button>
-  );
-}
-
-function Metric({ kind, label, value, goal, onClick, hint, children }: {
-  kind: React.ComponentProps<typeof MetricArt>['kind'];
-  label: string;
-  value: number;
-  goal: number;
-  onClick: () => void;
-  hint: string;
-  children?: React.ReactNode;
-}) {
-  const money = kind === 'budget';
-  const percent = goal > 0 ? Math.min(100, Math.max(0, 100 * value / goal)) : 0;
-  return (
-    <button type="button" className={`life-metric life-${kind}`} onClick={onClick} title={hint}
-      aria-label={`${label}, ${value} of ${goal}. ${hint}`}>
-      {children}
-      <span className="life-art"><MetricArt kind={kind} /></span>
-      <span className="life-metric-info">
-        <span>{label}</span>
-        <span className="life-figures">
-          <b>{money && '$'}<AnimatedNumber value={value} format={v => Math.round(v).toLocaleString('en-US')} /></b>
-          <span>/ {money && '$'}{goal.toLocaleString('en-US')}</span>
-        </span>
-      </span>
-      <span className="life-metric-icon">{kind === 'water' ? <Plus /> : <ArrowUpRight />}</span>
-      <span className="life-meter"><span style={{ width: `${percent}%` }} /></span>
-    </button>
-  );
-}
-
-function Schedule({ blocks, onCalendar, nowHour }: {
-  blocks: CalmDayBlock[];
-  onCalendar: () => void;
-  nowHour: number;
-}) {
-  const [activeId, setActiveId] = useState('');
-  const [dial, setDial] = useState(false);
-  const sorted = [...blocks].sort((a, b) => a.startHour - b.startHour);
-  const current = sorted.find(b => !b.done && nowHour < b.startHour + b.durationHours);
-  const selected = sorted.find(b => b.id === activeId) ?? current ?? sorted[0];
-  const planned = sorted.reduce((time, b) => time + b.durationHours, 0);
-  const finished = sorted.filter(b => b.done || b.startHour + b.durationHours <= nowHour);
-  const elapsed = finished.reduce((time, b) => time + b.durationHours, 0);
-  const duration = (hours: number) => {
-    const minutes = Math.round(hours * 60);
-    return [minutes >= 60 && `${Math.floor(minutes / 60)}h`, minutes % 60 > 0 && `${minutes % 60}m`].filter(Boolean).join(' ') || '0m';
-  };
-
-  return (
-    <CalmCard className="life-schedule">
-      <div className="life-section-heading">
-        <h2><CalendarDays /> Schedule</h2>
-        <div className="life-controls">
-          <button type="button" aria-label="Day dial" title="Day dial" aria-pressed={dial} onClick={() => setDial(v => !v)}><ChartPie /></button>
-          <button type="button" onClick={onCalendar}>Calendar <ArrowUpRight /></button>
-        </div>
-      </div>
-      {!sorted.length && <p className="life-empty">No time blocks planned today.</p>}
-      {dial && selected && (
-        <div className="life-dial">
-          <svg viewBox="0 0 180 180" aria-label="24-hour schedule">
-            <circle cx="90" cy="90" r="74" stroke="var(--life-border)" strokeWidth="11" fill="none" />
-            {sorted.map(b => (
-              <circle key={b.id} fill="none" r="74" cx="90" cy="90" pathLength={24}
-                stroke={b.color} strokeWidth={b === selected ? 17 : 11}
-                strokeDasharray={`${b.durationHours} 24`}
-                transform={`rotate(${b.startHour * 15 - 90} 90 90)`}
-                role="button" tabIndex={0} aria-pressed={b === selected} aria-label={b.title}
-                onClick={() => setActiveId(b.id)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setActiveId(b.id);
-                  }
-                }} />
-            ))}
-            <text x="90" y="88" textAnchor="middle">{duration(planned)}</text>
-            <text x="90" y="109" textAnchor="middle" fontSize="12">planned</text>
-          </svg>
-          <div>
-            <strong>{selected.title}</strong>
-            <p>{formatHourLabel(selected.startHour)} – {formatHourLabel(selected.startHour + selected.durationHours)}</p>
-            <p>{duration(elapsed)} finished</p>
-            <p>{duration(Math.max(0, 16 - planned))} free in a 16h day</p>
-          </div>
-        </div>
-      )}
-      <div className="life-blocks">
-        {sorted.map(b => (
-          <button type="button" key={b.id} aria-pressed={selected === b}
-            onClick={() => setActiveId(b.id)} style={{ '--block-color': b.color } as React.CSSProperties}>
-            <span className="life-clock">{formatHourLabel(b.startHour)}</span>
-            <span className="life-dot" />
-            <span className="life-event">
-              <span><b>{b.title}</b>
-                <small>{b.category}{b.location && ' · ' + b.location}
-                  {selected === b && ' · Until ' + formatHourLabel(b.startHour + b.durationHours)}
-                </small>
-              </span>
-              <span>{b.done ? <CheckCircle2 size={17} /> : duration(b.durationHours)}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-      {sorted.length > 0 && <p className="life-tally">{duration(planned)} planned · {sorted.length - finished.length} blocks left</p>}
-    </CalmCard>
-  );
-}
 
 export const DASHBOARD_TOGGLES: Array<{ key: DashboardSectionKey; label: string }> = [
   { key: 'schedule', label: "Today's schedule" },
@@ -270,15 +104,70 @@ export function CalmTodayView({
   const greeting=clock.getHours()<12?'Good morning':clock.getHours()<18?'Good afternoon':'Good evening';
   const hm=clock.toTimeString().slice(0,5);
   const trip=calm.trips.filter(t=>t.date>=todayIso).sort((a,b)=>a.date.localeCompare(b.date))[0];
-  const agenda=[
+  const [panel,setPanel]=useState('Plan');
+  const [talk,setTalk]=useState(false);
+  const [ml,setMl]=useState(false);
+  const [editing,edit]=useState('');
+  const [when,setWhen]=useState('');
+  const [changes,setChanges]=useState<Record<string,string>>(()=>{
+    try{return JSON.parse(localStorage.getItem('orbit-day')||'{}')||{}}catch{return {}}
+  });
+  const raw=[
     ...calm.events.filter(e=>e.date===todayIso && !e.done).map(e=>({title:e.title,time:e.time||'',source:'Calendar',id:e.id})),
     ...(calm.routineItems||[]).filter(r=>['pending','postponed'].includes(r.status)).map(r=>({title:r.title,time:r.time,source:'Routine',id:r.id}))
-  ].sort((a,b)=>(a.time||'z').localeCompare(b.time||'z'));
-  const next=agenda.find(a=>a.time>=hm) || agenda.find(a=>!a.time) || agenda.at(-1);
+  ];
+  type Plan=typeof raw[number];
+  const keyOf=(a:Plan)=>todayIso+a.source+a.id;
+  const agenda=raw.filter(a=>changes[keyOf(a)]!=='skip').map(a=>({...a,time:changes[keyOf(a)]||a.time})).sort((a,b)=>(a.time||'z').localeCompare(b.time||'z'));
+  const groups=[
+    {name:'Now & next',items:agenda.filter(a=>a.time>=hm)},
+    {name:'Any time',items:agenda.filter(a=>!a.time)},
+    {name:'Earlier · unfinished',items:agenda.filter(a=>a.time && a.time<hm)}
+  ];
+  const next=groups[0].items[0] || groups[1].items[0] || groups[2].items.at(-1);
+  const simultaneous=next?.time?agenda.filter(a=>a.time===next.time).length:0;
   const minutes=(t:string)=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
   const elapsed=minutes(hm);
   const wait=next?.time?minutes(next.time)-elapsed:0;
   const countdown=wait>0?[Math.floor(wait/60)?Math.floor(wait/60)+'h':'',wait%60?wait%60+'m':''].filter(Boolean).join(' ')+' left':'';
+  const fmt=(m:number)=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  const busy=[...calm.dayBlocks.filter(b=>!b.done).map(b=>[Math.round(60*b.startHour),Math.round(60*(b.startHour+b.durationHours))]),
+    ...agenda.filter(a=>a.time).map(a=>[minutes(a.time),minutes(a.time)+30]),[1440,1440]].sort((a,b)=>a[0]-b[0]);
+  let cursor=elapsed;
+  const gaps:number[][]=[];
+  for(const [start,end] of busy){
+    if(start-cursor>=15)gaps.push([cursor,start]);
+    cursor=Math.max(cursor,end);
+  }
+  const gap=gaps[0];
+  const fit=calm.tasks.filter(t=>!t.done && (!t.dueDate||t.dueDate<=todayIso) && /^\d+m$/.test(t.durationLabel))
+    .sort((a,b)=>Number(b.topThree)-Number(a.topThree)).find(t=>gap && parseInt(t.durationLabel)<=gap[1]-gap[0]);
+  const tip=simultaneous>1?'Check the overlap at '+next.time+' before moving either plan.':
+    next?.time && wait>=0 && wait<=10?'Get ready for '+next.title:
+    fit?'Try “'+fit.title+'” ('+fit.durationLabel+') at '+fmt(gap[0])+'.':
+    groups[2].items.length?'Review earlier plans and move anything still pending.':'Keep a little time for a break.';
+  const week=Array.from({length:7},(_,i)=>calm.habits.filter(h=>h.weekDone[i]).length);
+  useEffect(()=>()=>{if(talk)stopSpeaking()},[talk]);
+  const speak=()=>{
+    if(talk){stopSpeaking();setTalk(false);return}
+    const names=groups[0].items.filter(a=>a.time===next?.time).map(a=>a.title).join(', ');
+    const english=names?'Next at '+next.time+', '+names:'No more timed plans today.';
+    setTalk(true);
+    speakScoobyText({lang:ml?'ml':'en',english,text:ml?(names?'അടുത്ത പരിപാടി '+next.time+', '+names:'ഇന്ന് ഇനി സമയമിട്ട പരിപാടികളില്ല.'):english},
+      {onFallback:()=>toast('Using English voice'),onEnd:()=>setTalk(false),onError:()=>{setTalk(false);toast('Voice unavailable on this device')}});
+  };
+  const change=(a:Plan,value:string)=>{
+    if(value && value!=='skip' && (value<=hm || !/^\d\d:\d\d$/.test(value)))return toast('Choose a later time today');
+    const updated=Object.fromEntries(Object.entries(changes).filter(([k])=>k.startsWith(todayIso)));
+    if(value)updated[keyOf(a)]=value;else delete updated[keyOf(a)];
+    try{localStorage.setItem('orbit-day',JSON.stringify(updated))}catch{return toast('Unable to save on this device')}
+    setChanges(updated);edit('');
+  };
+  const finish=(a:Plan)=>{
+    onUpdateCalm(c=>a.source==='Calendar'?{...c,events:c.events.map(e=>e.id===a.id?{...e,done:true}:e)}:
+      {...c,routineItems:c.routineItems?.map(r=>r.id===a.id?{...r,status:'completed' as const}:r)});
+    edit('');toast('Marked done');
+  };
   const angle=(m:number)=>135+m/1440*270;
   const label=(time:string)=>!time?'Any time':time<hm?'Earlier':time===hm?'Now':'Up next';
 
@@ -319,7 +208,7 @@ export function CalmTodayView({
   const topThree = calm.tasks.filter((t) => t.topThree);
   const laterToday = calm.tasks.filter((t) => !t.topThree);
   const doneCount = calm.tasks.filter((t) => t.done).length;
-
+  const tasksPct = calm.tasks.length ? Math.round((doneCount / calm.tasks.length) * 100) : 0;
   const topLeft = topThree.filter((t) => !t.done).length;
   const habitsDoneToday = calm.habits.filter((h) => h.weekDone[6]).length;
 
@@ -348,7 +237,7 @@ export function CalmTodayView({
         ...c.tasks,
       ],
     }));
-    setNewTaskTitle(''); setTaskFilter('All'); setAddingTask(false);
+    setNewTaskTitle('');
     toast('Task added to Today');
   };
 
@@ -491,32 +380,56 @@ export function CalmTodayView({
                   <circle transform={'rotate('+angle(elapsed)+' 140 140)'} cx="255" cy="140" r="7" stroke="#26e4ff" strokeWidth="3" fill="white"/>
                 </svg>
                 <small>{next?label(next.time):'Today'} {next?.time && ' · '+next.time}</small>
-                <strong>{next?.title||'All clear'}</strong>
-                <em>{countdown||(!next?'No pending plans':next.time?'Local time · '+hm:'Choose a time')}</em>
+                <strong>{simultaneous>1?simultaneous+' plans together':next?.title||'All clear'}</strong>
+                <em>{countdown||(!next?'No pending plans':next.time?(next.time<hm?'Review pending plans':'Scheduled now'):'No fixed time')}</em>
                 <span>{expanded?'Close ↑':'Schedule · '+agenda.length+' ↓'}</span>
               </button>
-              {expanded && <div>
-                {agenda.map(item=><button key={item.source+item.id} onClick={()=>onNavigateTab(item.source==='Calendar'?'calendar':'plans')}>
-                  <small>{item.time||'Any time'} · {item.source}</small>{item.title} ↗
-                </button>)}
+              <aside className="orbit-tools">
+                <button onClick={speak}><AudioLines size={17}/>{talk?'Stop':'Scooby'}</button>
+                <button aria-label="Change voice language" onClick={()=>setMl(!ml)}>{ml?'മല':'EN'}</button>
+                <button onClick={()=>{setPanel('Review');setExpanded(true)}}>Score {completion.pct}%</button>
+              </aside>
+              {expanded && <div className="orbit-panel">
+                <nav>{['Plan','Review','Week'].map((p,i)=><button key={p} aria-pressed={panel===p} onClick={()=>setPanel(p)}>{[<CalendarDays/>,<Moon/>,<ChartColumn/>][i]}{p}</button>)}</nav>
+                {panel==='Week'?<article><h4>Habit check-ins · last 7 days</h4>
+                  <figure>{week.map((n,i)=><div key={i}>{n}<i style={{height:4+70*n/Math.max(1,calm.habits.length)}}/>{i===6?'Today':'−'+(6-i)}</div>)}</figure>
+                  <p>{week.reduce((a,b)=>a+b,0)} check-ins across {week.filter(Boolean).length} active days</p>
+                  {calm.habits.map(h=><p key={h.id}>{h.name} · {h.weekDone.filter(Boolean).length}/7</p>)}</article>:
+                panel==='Review'?<article><h4>Evening review · {completion.pct}%</h4>
+                  <p>{completion.done} of {completion.total} tasks, habits and routines done</p>
+                  <progress max="100" value={completion.pct}/>
+                  <p>{agenda.length} open plans · {groups[2].items.length} earlier</p>
+                  {raw.filter(a=>changes[keyOf(a)]==='skip').map(a=><button key={keyOf(a)} onClick={()=>change(a,'')}>Restore · {a.title}</button>)}
+                  <button onClick={()=>setPanel('Plan')}>Review open plans</button>
+                  <button onClick={()=>onNavigateTab('journal')}>Reflect in Journal</button></article>:
+                <><article><h4><Sparkles size={16}/> Suggested next step</h4><p>{tip}</p>
+                  <details><summary><Clock3 size={15}/> {gap?'Free around '+fmt(gap[0])+' – '+fmt(gap[1]):'No 15 min opening'}</summary>
+                  <p>Estimated from day blocks and 30 min per timed plan.</p>
+                  {gaps.map(([a,b])=><p key={a}>{fmt(a)} – {fmt(b)} · {b-a} min</p>)}</details></article>
+                <p className="orbit-key">◉ Current time · <b>●</b> Scheduled plan</p>
+                {!agenda.length && <p className="orbit-key">No pending plans for today.</p>}
+                {groups.filter(g=>g.items.length).map(g=><section key={g.name}>
+                  <h3>{g.name} · {g.items.length}</h3>
+                  {g.items.map(item=><section key={keyOf(item)}>
+                    <button aria-expanded={editing===keyOf(item)} onClick={()=>{edit(editing===keyOf(item)?'':keyOf(item));setWhen('')}}>
+                      <small>{item.time||'Any time'} · {item.source} · Actions {editing===keyOf(item)?'−':'+'}</small>{item.title}
+                    </button>
+                    {editing===keyOf(item)&&<article>
+                      <p>Skip and time changes affect Orbit today on this device only. Original alerts stay unchanged.</p>
+                      <nav><button onClick={()=>finish(item)}>Done</button><button onClick={()=>change(item,'skip')}>Skip</button>
+                      <button disabled={elapsed>=1425} onClick={()=>change(item,fmt(elapsed+15))}>In 15m</button></nav>
+                      <nav><input aria-label="New time today" type="time" value={when} onChange={e=>setWhen(e.target.value)}/><button disabled={!when} onClick={()=>change(item,when)}>Reschedule</button></nav>
+                      {changes[keyOf(item)]&&<button onClick={()=>change(item,'')}>Reset time</button>}
+                    </article>}
+                  </section>)} 
+                </section>)}
                 <button onClick={()=>onNavigateTab('calendar')}>Open Calendar →</button>
-                <button onClick={()=>onNavigateTab('plans')}>Open Plans →</button>
+                <button onClick={()=>onNavigateTab('plans')}>Open Plans →</button></>}
               </div>}
             </div>}
           </div>
         </div>
-        <div className="life-ambience">
-          <button type="button" className="life-motion-toggle" onClick={() => setPaused(v => !v)}
-            aria-label={paused ? 'Play animation' : 'Pause animation'} title={paused ? 'Play animation' : 'Pause animation'}>
-            {paused ? <Play /> : <Pause />}
-          </button>
-          <Breeze toast={toast} />
-          <button type="button" onClick={() => onNavigateTab('journal')} aria-label="Focus garden" title="Focus garden"><Flower2 /></button>
-          {onOpen3DWorld && (
-            <button type="button" onClick={onOpen3DWorld} aria-label="Open 3D World" title="Open 3D World"><Box /></button>
-          )}
-        </div>
-      </section>
+      </div>
 
       {/* Daily Completion % Overview Card */}
       {sectionOn('completionPct') && (
@@ -669,9 +582,33 @@ export function CalmTodayView({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         {sectionOn('upcomingBills') && (
-          <button type="button" onClick={() => onNavigateTab('money')}>
-            <Wallet /><span>Upcoming bills<small>{unpaid.length ? `${unpaid.length} unpaid · $${unpaid[0].amount} next` : 'All paid'}</small></span><ArrowUpRight />
-          </button>
+        <button
+          type="button"
+          onClick={() => onNavigateTab('money')}
+          className="calm-card p-4 text-left bg-gradient-to-br from-amber-50 to-white dark:from-amber-950/25 dark:to-slate-900 hover:border-amber-300/70 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+            <span className="w-7 h-7 rounded-xl bg-amber-100 dark:bg-amber-900/50 flex items-center justify-center">
+              <Wallet className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            </span>
+            Left today &amp; upcoming bills
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className="font-mono-num text-2xl font-bold text-slate-900 dark:text-white">
+              ${Math.round(leftToday)}
+            </span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">of ${calm.dailyBudget}</span>
+          </div>
+          <div className="mt-2 h-1.5 rounded-full bg-amber-100 dark:bg-amber-950 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-amber-500"
+              style={{ width: `${Math.min(100, (leftToday / calm.dailyBudget) * 100)}%` }}
+            />
+          </div>
+          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            {calm.bills.filter((b) => !b.paid).length} unpaid bills · next ${calm.bills.find((b) => !b.paid)?.amount ?? 0}
+          </p>
+        </button>
         )}
 
 {enabled('tripTile') && (        <button
@@ -692,6 +629,7 @@ export function CalmTodayView({
         </button>)}
       </div>
 
+      {/* ===== 2b. Compact Personal Care, Events, Learning, Notes & Emergency Strip ===== */}
       {(sectionOn('healthReminders') ||
         sectionOn('medReminders') ||
         sectionOn('cathReminders') ||
@@ -1167,56 +1105,10 @@ export function CalmTodayView({
           </div>
         </CalmCard>)}
       </div>
+
+      {/* ===== 6. Mood & This Week Focus ===== */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 {enabled('mood') && (        <CalmCard>
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white flex items-center gap-2">
-                <Bell className="w-4 h-4 text-rose-500" />
-                Needs attention
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {attentionItems.length} things from Money, Family &amp; Plans
-              </p>
-            </div>
-            <span className="text-xs font-semibold text-slate-500">
-              {attentionItems.filter((a) => !doneAttention[a.id]).length} left
-            </span>
-          </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {attentionItems.map((a) => {
-              const isDone = doneAttention[a.id];
-              return (
-                <div key={a.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: a.color }} />
-                    <div className="min-w-0">
-                      <div className={`text-sm font-medium truncate ${isDone ? 'line-through text-slate-400' : 'text-slate-900 dark:text-slate-100'}`}>
-                        {a.label}
-                      </div>
-                      <div className="text-[11px] text-slate-400">{a.meta}</div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDoneAttention((p) => ({ ...p, [a.id]: !p[a.id] }));
-                      toast(isDone ? 'Restored' : `${a.label} marked ${a.action.toLowerCase()}`);
-                    }}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-semibold shrink-0 transition-colors cursor-pointer ${
-                      isDone
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
-                    }`}
-                  >
-                    {isDone ? 'Done ✓' : a.action}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </CalmCard>
-        <CalmCard>
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-serif-editorial text-xl font-medium text-slate-900 dark:text-white">

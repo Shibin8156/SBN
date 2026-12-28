@@ -1,10 +1,8 @@
 import './TodayPolish.css';
 import React, { useState } from 'react';
-import { AnimatePresence, motion, useScroll, useSpring, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
 import {
-  AudioLines,
   BookMarked,
-  Box,
   BookOpen,
   Calendar,
   CheckSquare,
@@ -19,7 +17,7 @@ import {
   Home,
   LogIn,
   LogOut,
-  LayoutGrid,
+  Menu,
   Moon,
   Plus,
   Settings,
@@ -90,35 +88,6 @@ const NAV_ITEMS: Array<{ key: CalmTabKey; label: string; icon: React.ComponentTy
   { key: 'notes', label: 'Notes', icon: BookMarked },
 ];
 
-const MOBILE_TABS: CalmTabKey[] = ['today', 'calendar', 'health', 'money'];
-const TODAY_LABEL = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-
-function LifeBrand({ onHome }: { onHome: () => void }) {
-  return (
-    <button className="life-brand" type="button" aria-label="LifeOS home" title="LifeOS home" onClick={onHome}>
-      <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
-        <rect x="1" y="1" width="38" height="38" rx="12" fill="#096f68" />
-        <circle cx="26" cy="13" r="5.3" fill="#ffdb8c" />
-        <path d="M5 26 15.8 11.6Q17 10 18.2 11.6L31 29H8Z" fill="#a0e5d8" />
-        <path d="M6 28 15 18.5Q16 17.5 17 18.5L21 23 26 18Q27.2 17 28.5 18.6L35 27Q34 33 28 34H12Q7 33 6 28Z" fill="#49b7a7" />
-        <path d="M5 26Q11.5 22.5 20 27Q28.5 31.5 35 25Q34 31 29 33C22 36 20 26.5 5 28Z" fill="#f6fffa" />
-      </svg>
-      <span>LifeOS</span>
-    </button>
-  );
-}
-
-function TodayDate() {
-  const [date, setDate] = useState(() => new Date());
-  React.useEffect(() => {
-    const nextDay = new Date(date);
-    nextDay.setHours(24, 0, 0, 0);
-    const id = window.setTimeout(() => setDate(new Date()), Math.max(0, nextDay.getTime() - Date.now()));
-    return () => window.clearTimeout(id);
-  }, [date]);
-  return <time>{TODAY_LABEL.format(date)}</time>;
-}
-
 export function CalmAppShell({
   calm,
   lifecare,
@@ -156,13 +125,11 @@ export function CalmAppShell({
     setScoobyOpen(true);
   };
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
-  const reducedMotion = useReducedMotion();
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 260, damping: 32, restDelta: 0.001 });
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMoreOpen(false);
       if (e.altKey && e.key.toLowerCase() === 's') {
         e.preventDefault();
         setScoobyOpen((prev) => !prev);
@@ -178,7 +145,7 @@ export function CalmAppShell({
       setHealthMode(subHealth);
     }
     setMobileMoreOpen(false);
-    window.scrollTo({ top: 0, behavior: reducedMotion ? 'instant' : 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleQuickAddTask = (e: React.FormEvent) => {
@@ -214,12 +181,6 @@ export function CalmAppShell({
     }}>{label}<i/></button>
   }
   const activeLabel = NAV_ITEMS.find((i) => i.key === activeTab)?.label || 'Today';
-
-  const goHome = () => navigate('today');
-  const openSettings = () => setSettingsOpen(true);
-  const syncLabel = !user ? 'Sign in to sync' : cloudSyncing ? 'Syncing…' : lastSyncedAt ? 'Synced' : 'Signed in';
-  const moreActive = !MOBILE_TABS.includes(activeTab);
-  const themeLabel = isDark ? 'Switch to light mode' : 'Switch to dark mode';
 
   return (
     <div
@@ -290,13 +251,23 @@ export function CalmAppShell({
           </button>
           <button
             type="button"
-            className="life-nav-link life-sync-link"
-            onClick={user ? openSettings : onSignIn}
-            title={user ? syncLabel + ' · Manage sync' : syncLabel}
-            aria-label={user ? syncLabel + ' · Manage sync' : syncLabel}
+            onClick={user ? onSignOut : onSignIn}
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            title={user ? `Synced (${user.email})` : 'Sign in to sync'}
           >
-            {user ? <Cloud className={cloudSyncing ? 'life-nav-symbol animate-pulse' : 'life-nav-symbol'} /> : <LogIn className="life-nav-symbol" />}
-            <span className="life-nav-label">{syncLabel}</span>
+            {user ? (
+              <Cloud className={`w-4 h-4 ${cloudSyncing ? 'text-blue-500 animate-pulse' : 'text-emerald-500'}`} />
+            ) : (
+              <LogIn className="w-4 h-4" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            title="Settings"
+          >
+            <Settings className="w-4 h-4" />
           </button>
         </div>
       </aside>
@@ -359,10 +330,10 @@ export function CalmAppShell({
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0, y: 7 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, transition: { duration: 0.09 } }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              initial={{ opacity: 0, y: 12, scale: 0.994 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.996 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             >
               {activeTab === 'today' && (
                 <CalmTodayView
@@ -489,10 +460,14 @@ export function CalmAppShell({
           aria-expanded={mobileMoreOpen}
           aria-current={!['today','calendar','health','money'].includes(activeTab) ? "page" : undefined}
           onClick={() => setMobileMoreOpen(true)}
+          className={`flex flex-col items-center justify-center gap-0.5 h-12 rounded-xl transition-colors ${
+            ['plans', 'family', 'reading', 'journal', 'docs', 'home', 'notes'].includes(activeTab)
+              ? 'text-blue-600 dark:text-blue-400'
+              : 'text-slate-500 dark:text-slate-400'
+          }`}
         >
-          {moreActive && <motion.span layoutId="lifeActiveTab" className="life-nav-highlight" transition={{ type: 'spring', stiffness: 510, damping: 39 }} />}
-          <LayoutGrid className="life-nav-symbol" />
-          <span className="life-nav-label">More</span>
+          <Menu className="w-5 h-5" />
+          <span className="text-[10px] font-semibold">More</span>
         </button>
       </nav>
 
@@ -513,9 +488,7 @@ export function CalmAppShell({
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-            className="life-more w-full rounded-t-3xl bg-white dark:bg-slate-900 p-5 space-y-4 shadow-2xl"
-            role="dialog"
-            aria-label="More sections"
+            className="w-full rounded-t-3xl bg-white dark:bg-slate-900 p-5 pb-8 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" />
@@ -553,9 +526,8 @@ export function CalmAppShell({
                   <button
                     key={it.key}
                     type="button"
-                    aria-current={activeTab === it.key ? 'page' : undefined}
                     onClick={() => navigate(it.key)}
-                    className="flex flex-col items-center gap-1.5 py-2 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800"
+                    className="flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
                     <span className={`w-11 h-11 rounded-2xl flex items-center justify-center ${it.color}`}>
                       <Icon className="w-5 h-5" />
