@@ -23,6 +23,7 @@ import {
   Moon,
   Plus,
   Settings,
+  Sparkles,
   StickyNote,
   Sun,
   Users,
@@ -47,6 +48,7 @@ import { CalmWorld3D } from './CalmWorld3D';
 import { CalmDocsView } from './CalmDocsView';
 import { CalmHomeVehicleView } from './CalmHomeVehicleView';
 import { CalmNotesVaultView } from './CalmNotesVaultView';
+import { CalmAssistantDrawer } from './CalmAssistantDrawer';
 import { ScoobyAssistantOverlay } from './ScoobyAssistantOverlay';
 import { prepareScoobyVoice } from '../../lib/scoobySpeech';
 import { ScoobyMiniOrb } from './ScoobyOrb';
@@ -117,6 +119,7 @@ export function CalmAppShell({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [worldOpen, setWorldOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [scoobyOpen, setScoobyOpen] = useState(false);
   const openScooby = () => {
     // Unlock speech on the opening tap, before the phone needs the mic.
@@ -189,7 +192,7 @@ export function CalmAppShell({
 
   return (
     <div
-      className="polished-shell min-h-screen"
+      className="polished-shell min-h-screen transition-colors duration-200"
       style={{ backgroundColor: 'var(--calm-canvas)', color: 'var(--text)' }}
     >
       {/* Razor-thin top scroll progress hairline */}
@@ -245,18 +248,14 @@ export function CalmAppShell({
           </nav>
         </div>
 
-        <div className="flex flex-col items-center gap-1.5 shrink-0 pt-2 w-full border-t border-slate-200/70 dark:border-slate-800/80">
+        <div className="flex flex-col items-center gap-1.5">
           <button
             type="button"
             onClick={onToggleTheme}
-            className="group relative w-10 h-10 rounded-2xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             title={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
-            aria-label={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
           >
-            {isDark ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
-            <span className="pointer-events-none opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all absolute left-14 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg">
-              {isDark ? 'Light mode' : 'Dark mode'}
-            </span>
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
           <button
             type="button"
@@ -277,59 +276,30 @@ export function CalmAppShell({
             title="Settings"
           >
             <Settings className="w-4 h-4" />
-            onClick={openSettings}
-            className="group relative w-10 h-10 rounded-2xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-            title="Settings & Sync"
-            aria-label="Settings & Sync"
-          >
-            <Settings className="w-[18px] h-[18px]" />
-            <span className="pointer-events-none opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all absolute left-14 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg">
-              Settings
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={user ? openSettings : onSignIn}
-            className={`group relative w-10 h-10 rounded-2xl flex items-center justify-center transition-colors cursor-pointer ${
-              user
-                ? 'text-teal-600 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/60'
-                : 'text-sky-600 dark:text-sky-400 bg-sky-50/80 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60'
-            }`}
-            title={user ? `${syncLabel} · Manage sync` : syncLabel}
-            aria-label={user ? `${syncLabel} · Manage sync` : syncLabel}
-          >
-            {user ? (
-              <Cloud className={`w-[18px] h-[18px] ${cloudSyncing ? 'animate-pulse' : ''}`} />
-            ) : (
-              <LogIn className="w-[18px] h-[18px]" />
-            )}
-            <span className="pointer-events-none opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all absolute left-14 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg">
-              {syncLabel}
-            </span>
           </button>
         </div>
       </aside>
 
       {/* ===== Mobile Compact Top App Bar (< md) ===== */}
-      <header className="md:hidden sticky top-0 z-30 w-full max-w-full overflow-x-clip pt-[env(safe-area-inset-top,0px)] px-3 flex items-center justify-between gap-2 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
-        <div className="flex items-center gap-2 min-w-0 flex-1 py-2">
+      <header className="md:hidden sticky top-0 z-30 h-13 px-4 flex items-center justify-between bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => navigate('today')}
-            className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0"
+            className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0"
             aria-label="Home"
           >
-            <Home className="w-4 h-4" />
+            <Home className="w-3.5 h-3.5" />
           </button>
-          <span className="font-serif-editorial text-lg font-medium truncate text-slate-900 dark:text-white min-w-0">
+          <span className="font-serif-editorial text-lg font-medium truncate text-slate-900 dark:text-white">
             {activeLabel}
           </span>
         </div>
-        <div className="flex items-center gap-1 shrink-0 py-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={openScooby}
-            className="h-9 px-2.5 rounded-full bg-gradient-to-r from-sky-600 to-teal-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm shrink-0"
+            className="h-9 px-3 rounded-full bg-gradient-to-r from-sky-600 to-teal-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
             aria-label="Open SCOOBY voice assistant"
           >
             <ScoobyMiniOrb active={scoobyOpen} />
@@ -338,7 +308,7 @@ export function CalmAppShell({
           <button
             type="button"
             onClick={() => setQuickAddOpen(true)}
-            className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0"
+            className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-sm"
             aria-label="Quick add"
           >
             <Plus className="w-4 h-4" />
@@ -346,7 +316,7 @@ export function CalmAppShell({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 shrink-0"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300"
             aria-label="Toggle theme"
           >
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -354,7 +324,7 @@ export function CalmAppShell({
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 shrink-0"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300"
             aria-label="Settings"
           >
             <Settings className="w-4 h-4" />
@@ -363,9 +333,8 @@ export function CalmAppShell({
       </header>
 
       {/* ===== Main Content Area ===== */}
-
-      <main className="w-full max-w-full overflow-x-clip md:pl-[68px] pb-[calc(88px+env(safe-area-inset-bottom,0px))] md:pb-24">
-       <div className="max-w-6xl mx-auto px-4 sm:px-7 lg:px-10 pt-5 sm:pt-7">
+      <PrefContext.Provider value={calm.dashboardSections||{}}><main className="md:pl-[68px] pb-24 md:pb-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-7 lg:px-10 pt-5 sm:pt-7">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
@@ -445,6 +414,22 @@ export function CalmAppShell({
         </button>
         <button
           type="button"
+          onClick={() => setAssistantOpen(true)}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:brightness-105 text-white shadow-lg shadow-blue-600/25 text-xs font-semibold transition-transform hover:-translate-y-0.5 cursor-pointer"
+        >
+          <Sparkles className="w-4 h-4" />
+          Assistant
+        </button>
+
+
+
+
+
+
+
+
+        <button
+          type="button"
           onClick={() => setNotesOpen(true)}
           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 transition-transform hover:-translate-y-0.5 cursor-pointer"
         >
@@ -453,11 +438,8 @@ export function CalmAppShell({
         </button>
       </div>
 
-      {/* ===== Mobile Fixed Bottom Tab Bar (< md) ===== */}
-      <nav
-        aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 w-full max-w-full box-border bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-5 items-center"
-      >
+      {/* ===== Mobile Fixed Bottom Tab Bar (< md, 64px high) ===== */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 px-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 grid grid-flow-col auto-cols-fr items-center">
         {([
           { key: 'today', label: 'Today', icon: Home },
           { key: 'calendar', label: 'Calendar', icon: Calendar },
@@ -472,21 +454,20 @@ export function CalmAppShell({
               type="button"
               onClick={() => navigate(item.key)}
               aria-current={active ? "page" : undefined}
-              className={`relative flex flex-col items-center justify-center gap-0.5 min-w-0 w-full h-[50px] rounded-2xl transition-colors ${
-                active ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-slate-500 dark:text-slate-400'
+              className={`flex flex-col items-center justify-center gap-0.5 h-12 rounded-xl transition-colors ${
+                active ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'
               }`}
             >
-              <Icon className="w-5 h-5 shrink-0" />
-              <span className="text-[10.5px] leading-none font-semibold truncate max-w-full">{item.label}</span>
+              <Icon className="w-5 h-5" />
+              <span className="text-[10px] font-semibold">{item.label}</span>
             </button>
           );
         })}
         <button
           type="button"
           aria-expanded={mobileMoreOpen}
-          aria-current={moreActive ? "page" : undefined}
+          aria-current={!['today','calendar','health','money'].includes(activeTab) ? "page" : undefined}
           onClick={() => setMobileMoreOpen(true)}
-
           className={`flex flex-col items-center justify-center gap-0.5 h-12 rounded-xl transition-colors ${
             ['plans', 'family', 'reading', 'journal', 'docs', 'home', 'notes'].includes(activeTab)
               ? 'text-blue-600 dark:text-blue-400'
@@ -495,7 +476,7 @@ export function CalmAppShell({
         >
           <Menu className="w-5 h-5" />
           <span className="text-[10px] font-semibold">More</span>
-       </button>
+        </button>
       </nav>
 
       {/* ===== Mobile More Bottom Sheet ===== */}
@@ -507,7 +488,7 @@ export function CalmAppShell({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-[60] md:hidden bg-black/45 backdrop-blur-xs flex items-end"
+          className="fixed inset-0 z-50 md:hidden bg-black/40 backdrop-blur-xs flex items-end"
           onClick={() => setMobileMoreOpen(false)}
         >
           <motion.div
@@ -515,11 +496,8 @@ export function CalmAppShell({
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-
-            className="life-more w-full max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-3xl bg-white dark:bg-slate-900 p-5 pb-[calc(20px+env(safe-area-inset-bottom,0px))] space-y-4 shadow-2xl"
-            role="dialog"
-            aria-label="More sections"
-           onClick={(e) => e.stopPropagation()}
+            className="w-full rounded-t-3xl bg-white dark:bg-slate-900 p-5 pb-8 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
           >
             <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mx-auto" />
             <div className="flex items-center justify-between gap-3">
@@ -570,15 +548,14 @@ export function CalmAppShell({
                 type="button"
                 onClick={() => {
                   setMobileMoreOpen(false);
-                  openScooby();
+                  setAssistantOpen(true);
                 }}
-                aria-label="Open SCOOBY voice assistant"
                 className="flex flex-col items-center gap-1.5 p-2 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800"
               >
-                <span className="w-11 h-11 rounded-2xl flex items-center justify-center text-white bg-gradient-to-br from-sky-600 to-teal-500">
-                  <ScoobyMiniOrb active={scoobyOpen} />
+                <span className="w-11 h-11 rounded-2xl flex items-center justify-center text-white bg-gradient-to-br from-blue-600 to-indigo-600">
+                  <Sparkles className="w-5 h-5" />
                 </span>
-                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">SCOOBY</span>
+                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Assistant</span>
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -1014,6 +991,15 @@ export function CalmAppShell({
           </motion.div>
         )}
       </AnimatePresence>
+      {/* ===== Free Local Personal Assistant Drawer ===== */}
+      <CalmAssistantDrawer
+        open={assistantOpen}
+        onClose={() => setAssistantOpen(false)}
+        calm={calm}
+        lifecare={lifecare}
+        todayIso={selectedDate}
+        onNavigate={(tab) => navigate(tab)}
+      />
       {/* ===== Free Bilingual Jarvis Voice Assistant (SCOOBY) ===== */}
       <ScoobyAssistantOverlay
         open={scoobyOpen}

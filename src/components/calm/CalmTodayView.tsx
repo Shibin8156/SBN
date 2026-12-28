@@ -2,9 +2,10 @@ import { choices, views } from './ViewChoices';
 import { speakScoobyText, stopSpeaking } from '../../lib/scoobySpeech';
 import { AudioLines, Clock3, ChartColumn, CalendarDays } from 'lucide-react';
 import { Meadow } from './Meadow';
+import { MetricArt } from './MetricArt';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Bell, Target, Sprout,
+  Bell, Box, ListChecks, Target, Sprout,
   BookOpen,
   Calendar,
   Check,
@@ -22,9 +23,8 @@ import {
   SlidersHorizontal,
   Sparkles,
   Star,
-
   Sun,
- Timer,
+  Timer,
   Volume2,
   Wallet,
   Wind,
@@ -212,8 +212,7 @@ export function CalmTodayView({
   const laterToday = calm.tasks.filter((t) => !t.topThree);
   const doneCount = calm.tasks.filter((t) => t.done).length;
   const tasksPct = calm.tasks.length ? Math.round((doneCount / calm.tasks.length) * 100) : 0;
-
- const topLeft = topThree.filter((t) => !t.done).length;
+  const topLeft = topThree.filter((t) => !t.done).length;
   const habitsDoneToday = calm.habits.filter((h) => h.weekDone[6]).length;
 
   const spentToday = calm.receipts.reduce((s, r) => s + r.amount, 0);
@@ -433,8 +432,7 @@ export function CalmTodayView({
             </div>}
           </div>
         </div>
-
-     </div>
+      </div>
 
       {/* Daily Completion % Overview Card */}
       {sectionOn('completionPct') && (
@@ -587,7 +585,6 @@ export function CalmTodayView({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         {sectionOn('upcomingBills') && (
-
         <button
           type="button"
           onClick={() => onNavigateTab('money')}
@@ -615,7 +612,7 @@ export function CalmTodayView({
             {calm.bills.filter((b) => !b.paid).length} unpaid bills · next ${calm.bills.find((b) => !b.paid)?.amount ?? 0}
           </p>
         </button>
-       )}
+        )}
 
 {enabled('tripTile') && (        <button
           type="button"
@@ -628,7 +625,7 @@ export function CalmTodayView({
             </span>
             Coming up
           </div>
-          <div className="mt-2.5 flex items-baseline gap-1.5 text-sm font-medium text-slate-900 dark:text-slate-100">
+          <div className="mt-2.5 flex items-baseline gap-1.5">
             <span>{trip?trip.location+' · '+trip.date:'No upcoming trips'}</span>
           </div>
 
